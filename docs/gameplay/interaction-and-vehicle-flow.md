@@ -4,7 +4,7 @@ Engine-agnostic. No engine is selected ([ADR-0002](../../TECHNICAL_DECISIONS.md)
 
 **Ruling.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, the Vehicle/Traffic Engineer owns the driving controller and the vehicle camera hooks. Input for those is handed over through `IVehicleEntry`. Gameplay does not keep a driving control loop or a vehicle camera behind that handoff.
 
-Counterpart: Vehicle engineer (id `2f5008e1-7ae0-47ae-aa89-ba4393fdf5c2`). Their interface questions are `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5). This note does not edit that branch. Where §5 below disagrees with `06`, the ruling here is the gameplay contract.
+Counterpart: Vehicle engineer (id `2f5008e1-7ae0-47ae-aa89-ba4393fdf5c2`). Their interface note is `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5). This note does not edit that branch. Current `06` records the same seated hand-off. §5 lists what that note still does not spell out.
 
 On-foot control and the follow camera: `controller-camera-spec.md`. Session states: `architecture.md`.
 
@@ -187,13 +187,25 @@ For **Vehicle engineer**:
 - Seat socket names (`Seat_Driver` is the M2 name requested here).
 - Forced-exit policy on destruction / submersion (water and flood geometry are still open).
 - Passenger seats are not M2. Keep `SeatId` extensible.
-- Your `06` §A.8 proposal still puts the camera in Gameplay. This contract follows the newer ruling: once seated, the camera hooks are yours. See §5.
+- `06` already records this hand-off. It does not yet name `HandOverInput`, `SuspendInput`, `ResumeInput`, or `ReleaseInput`. Those names are this contract’s spelling of the same `IVehicleEntry` hand-off.
 
-## 5. Where `docs/vehicles/06` does not match this contract
+## 5. Alignment with `docs/vehicles/06`
 
-Read from `feature/vehicles` at the time of this note (`06-interface-needs-and-open-questions.md`). Not edited here.
+Read from `feature/vehicles` after that branch recorded the orchestrator decision (`06-interface-needs-and-open-questions.md`, driving hand-off and §A.8 “Input and camera — decided”). Not edited here.
 
-- **Camera.** `06` §A.8 is still an open question and proposes: Vehicle owns the driving controller; the camera stays in Gameplay, with vehicle-specific profiles supplied by Vehicle. The ruling closes that question the other way for the camera. This contract hands the vehicle camera hooks to Vehicle at `HandOverInput` and sends no camera profile.
-- **Driving controller.** `06` §A.8 agrees that Vehicle owns it. This contract adds the mechanism `06` does not name: the handover is `IVehicleEntry.HandOverInput`, not a Gameplay loop that pushes a drive struct.
-- **Entry interface.** `06` does not mention `IInteractable` or `IVehicleEntry`. This contract requires both on the sandbox vehicle. Until `06` records them, the two packs do not describe the same enter/exit surface.
-- **No second camera profile.** Earlier gameplay notes listed seated-camera distances and fields of view for a Gameplay rig. Those rows are withdrawn. This pack does not replace the chase-camera recommendation in the vehicle driving note; it also does not adopt those numbers, because Gameplay does not own that camera.
+Agreed, and reflected above:
+
+- Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`).
+- Once the player is seated, Vehicle owns the driving controller and the vehicle camera hooks.
+- Input is handed over through `IVehicleEntry`. Vehicle does not run the driving controller before that call.
+- No camera profile is passed from Vehicle into a Gameplay camera. The earlier gameplay table of seated-camera distances and fields of view is withdrawn.
+
+Not a contradiction, but not written in `06`, so the parent can still flag it:
+
+- **Method names.** `06` says the hand-off is `IVehicleEntry` and does not list `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`, `RequestEnter`, or `RequestExit`. This contract uses those names. If Vehicle meant one unnamed call, these four input methods are extra surface.
+- **What “input” includes.** `06` does not say whether seated look is part of the hand-off. This contract includes seated look, because the vehicle camera hooks are Vehicle’s, and keeps `ExitVehicle` and `Pause` on Gameplay.
+- **Pawn transform.** `06` does not say who writes the parked on-foot pawn. This contract gives that transform to Vehicle only between `HandOverInput` and `ReleaseInput`.
+- **Sandbox actor.** `06` does not name the sandbox vehicle actor M2-7 depends on. The vehicle driving note asks for a test scene, not that actor by name.
+- **Single-player.** `06` §A.10 still asks whether the game is single-player only. This pack assumes Milestone 2 is single-player offline.
+
+Seated-camera numbers (chase distance, field of view, shake) stay in the vehicle driving note as that module’s proposals. This pack does not copy them.

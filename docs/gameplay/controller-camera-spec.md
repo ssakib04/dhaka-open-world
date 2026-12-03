@@ -93,7 +93,7 @@ Gameplay’s only camera duty at the seat boundary:
 - A failed enter does not call `HandOverInput`, so Vehicle does not enable camera hooks.
 - A denied exit does not call `ReleaseInput`. Vehicle’s camera hooks stay as they were.
 
-How the seated camera behaves is a Vehicle contract, not a Gameplay tunable. `docs/vehicles/03-driving-mechanics-m2-cng.md` on `feature/vehicles` already recommends a chase camera; this spec does not restate or replace those numbers.
+How the seated camera behaves is a Vehicle contract, not a Gameplay tunable. `docs/vehicles/03-driving-mechanics-m2-cng.md` §8 on `feature/vehicles` holds that module’s chase-camera proposals. This spec does not copy them.
 
 ## 3. Tunable parameters
 
