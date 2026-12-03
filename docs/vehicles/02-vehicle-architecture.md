@@ -1,6 +1,6 @@
 # 02 — Vehicle architecture (engine-agnostic)
 
-Scope: physics model, per-class handling, damage, data schema, runtime structure. Written so it can be implemented in any engine with rigid bodies + ray/shape casts (Unity, Unreal/Chaos, Godot, custom). Engine choice is pending from the Chief Architect ([ADR-0002](../../TECHNICAL_DECISIONS.md): no engine is selected; the Architect is re-evaluating it; these notes stay engine-neutral). Budget figures below are **[TUNE] proposals** for the dev machine, a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). They are not measurements. Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`.
+Scope: physics model, per-class handling, damage, data schema, runtime structure. Written so it can be implemented in any engine with rigid bodies + ray/shape casts (Unity, Unreal/Chaos, Godot, custom). Engine choice is pending from the Chief Architect ([ADR-0002](../../TECHNICAL_DECISIONS.md): no engine is selected). The Architect has proposed Godot 4 rather than Unreal for the Mac dev machine; that proposal is pending the owner's approval and is not an ADR. These notes stay engine-neutral and do not use Unreal types in the entry interface. Budget figures below are **[TUNE] proposals** for the dev machine, a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). They are not measurements. Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`.
 
 ## 1. Goals
 1. Arcade-realistic: believable weight transfer, load-dependent acceleration, roll risk for tall vehicles — but forgiving at the 5–60 km/h speeds that dominate Dhaka.
@@ -23,7 +23,7 @@ Damage + deformation                                          ← collision impu
 Presentation (wheel/steer/body-roll visuals, audio, VFX)
 ```
 
-Player driving input enters this stack only after Gameplay's `IVehicleEntry` hand-off (`03` §4). AI traffic does not use that interface.
+Player driving input, including seated look, enters this stack only after `HandOverInput(playerId, seatId)` returns (`03` §4, `06`). `SuspendInput(playerId)` zeros that input and holds the vehicle camera hooks. `ResumeInput(playerId)` restores them while the player is still seated. `ReleaseInput(playerId)` drops them. From `HandOverInput` until `ReleaseInput`, this module writes the parked on-foot pawn's transform. AI traffic does not use `IVehicleEntry`.
 
 Fixed physics step: **60 Hz** (16.67 ms) **[TUNE] proposal** for the MacBook Air M2. If a profile on that machine misses the frame, the fallback proposal is **30 Hz** before raising the full-physics count. Substep tyres ×2 when wheel slip > threshold. Neither rate has been measured.
 Units: SI. World up-axis and coordinate handedness still follow the Chief Architect. Traffic is **left-hand** (project decision: Bangladesh drives on the left). Catalogued vehicles that list RHD match that rule (Tata Yodha [S36]; the BRT plan's right-hand-drive buses [S19]).
@@ -126,7 +126,7 @@ Goals: readable, cheap, class-appropriate, non-grisly. NPC vehicles in LOD>0 don
 
 ## 12. Runtime structure (proposal)
 - `VehicleDef` assets (data) → `VehicleInstance` (state) → `VehicleSolver` (system, runs fixed-step) → `VehicleView` (visuals).
-- Controllers: driving input becomes `ControlState` only after Gameplay hands over a seated player through `IVehicleEntry`. Until that hand-off, Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. AI traffic uses `AIController` (from `04`); cutscenes use `ScriptedController`.
+- Controllers: `ControlState` (throttle, brake, steer, handbrake, horn, gear request) is filled by this module's driving controller only after `HandOverInput(playerId, seatId)` returns. Seated look is part of that handed-over input and feeds the vehicle camera hooks, not a Gameplay camera profile. `RequestEnter` only reserves the seat. Until `HandOverInput` returns, Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`), and this module must not simulate driving input. `DowSandboxVehicle` is the Milestone 2 actor that implements those methods (`06`). AI traffic uses `AIController` (from `04`); cutscenes use `ScriptedController`. `SuspendInput` / `ResumeInput` / `ReleaseInput` are how Gameplay changes that ownership after the handover. Between `HandOverInput` and `ReleaseInput`, this module writes the parked on-foot pawn's transform, and `ReleaseInput` writes the exit pose once.
 - LOD of simulation: **FullPhysics** (proposal ≤ 8 near the player, **[TUNE]**), **Kinematic** (follow path + simple collision), **Statistical** (no entity). Handoff rules in `04 §8`. Both Full & Kinematic share the same `VehicleDef` so swaps preserve size/mass/class.
 - Performance proposal (**[TUNE]**, unprofiled, dev laptop): all full-physics vehicles together stay within **2.0 ms** CPU/frame. The earlier mid-range-PC sketch (0.08 ms × 30 vehicles) is not the target.
 

@@ -45,15 +45,18 @@ Braking: drum brakes [S2]; target deceleration **[TUNE]** ≈ 4.5 m/s² dry (0.4
 Turning: min radius **[EST]** ≈3.0–3.5 m (curb-to-curb ≈ 3.5–4 m) — to be checked against Bajaj's official figure if found (not in the sourced pages). Steering max angle at the front wheel ≈ 40° [TUNE]; speed-sensitive taper `δ_max = 40°/(1+(v/6 m/s)²)`.
 
 ## 4. Controls
-These driving inputs apply only after the player is seated. Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`) and hands input over through `IVehicleEntry`. Vehicles does not own the driving controller before that hand-off.
+These rows are Vehicle driving inputs on `DowSandboxVehicle`. They apply only after `HandOverInput(playerId, seatId)` returns. `RequestEnter(playerId, Seat.Driver)` reserves the seat and does not start them. `SuspendInput(playerId)` zeros them and holds the vehicle camera hooks. `ResumeInput(playerId)` restores them if the player is still seated. `ReleaseInput(playerId)` stops them. Vehicles does not own the driving controller before `HandOverInput` returns.
+
+Seated look is part of that handed-over input. Gameplay keeps `ExitVehicle` and `Pause`; those are not driving controls and are not in this table. From `HandOverInput` until `ReleaseInput`, this actor writes the parked on-foot pawn's transform. Inside `ReleaseInput` it writes `ExitGrant.worldPose` once. Signatures are in `06`.
 
 | Input | Keyboard/gamepad | Behaviour |
 |---|---|---|
 | Throttle | W / RT | drives torque request (0..1) through engine curve and virtual gears |
 | Brake / reverse | S / LT | brake if moving forward; reverse after 0.3 s standstill |
 | Steer | A D / left stick | analog; keyboard smoothed (rate 3.0/s up, 5.0/s down [TUNE]) |
+| Seated look | binding not set in this note | handed-over camera look while seated; aims the vehicle camera hooks (§8) |
 | Handbrake | Space / B | locks rear brakes → rear slide, quick turns |
-| Horn | H / R3 | **gameplay-relevant**: AI nearby yields/shifts laterally (§7 and `04`) |
+| Horn | H / R3 | Vehicle reads this after `HandOverInput`; AI nearby yields/shifts laterally (§7 and `04`) |
 | Lights/indicators | optional | cosmetic M2 |
 | Passenger pick-up/drop | contextual | M3+ feature; hooks only in M2 |
 
@@ -81,7 +84,7 @@ Virtual gears: 4 forward [EST], auto up-shift at ≈4800 rpm, down-shift at ≈2
 5. **Fuel/CNG** (optional M3): fuel range from tank data [S1,S2]; refuelling at stations.
 
 ## 8. Camera/feel (vehicle camera hooks)
-Gameplay owns the on-foot camera. Once `IVehicleEntry` has seated the player, Vehicles owns the vehicle camera hooks. Feel targets for that seated camera are **[TUNE]** proposals: chase camera, FOV 70→85° scaling with speed, subtle shake over rough surfaces, third-person distance 4.5 m (vehicle length 2.658 m [S2]).
+Gameplay owns the on-foot follow camera until `HandOverInput(playerId, seatId)` returns. After that call, Vehicles owns the vehicle camera hooks on `DowSandboxVehicle`, and seated look is part of the handed-over input. `EnterGrant` carries no camera profile for Gameplay to apply. `SuspendInput` holds these hooks. `ReleaseInput` turns them off. Feel targets are **[TUNE]** proposals: chase camera, FOV 70→85° scaling with speed, subtle shake over rough surfaces, third-person distance 4.5 m (vehicle length 2.658 m [S2]).
 
 ## 9. Test cases (to run once engine exists)
 1. Flat road: 0–40 km/h time matches 8–10 s laden; top speed ≤ 63–65 km/h.
@@ -93,4 +96,4 @@ Gameplay owns the on-foot camera. Once `IVehicleEntry` has seated the player, Ve
 7. Replay determinism: same inputs → same final position within 1 cm over 60 s (engine permitting).
 
 ## 10. Deliverables for M2 (engineering tasks, engine-agnostic)
-1. `VehicleDef` loader + CNG def. 2. Wheel/suspension/tyre solver. 3. Powertrain + virtual gearbox. 4. Stability aids + tip-over states. 5. Driving controller and vehicle camera hooks, active only after Gameplay's `IVehicleEntry` hand-off (on-foot control, interaction, and entry/exit stay with Gameplay). 6. Simple damage tiers 0–2 (cosmetic). 7. Test scene with straights, slope, pothole strip, cone circle. 8. Telemetry overlay (speed, rpm, normal loads, lateral g).
+1. `VehicleDef` loader + CNG def. 2. Wheel/suspension/tyre solver. 3. Powertrain + virtual gearbox. 4. Stability aids + tip-over states. 5. `DowSandboxVehicle`: the minimal drivable CNG-based test actor implementing `IVehicleEntry` with `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. The driving controller and the vehicle camera hooks start when `HandOverInput` returns and stop on `ReleaseInput`. On-foot control, interaction, and entry/exit stay with Gameplay. 6. Simple damage tiers 0–2 (cosmetic). 7. Test scene for `DowSandboxVehicle` with straights, slope, pothole strip, and a cone circle. 8. Telemetry overlay (speed, rpm, normal loads, lateral g).

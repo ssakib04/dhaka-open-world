@@ -12,26 +12,53 @@ Already accepted:
 
 Orchestrator decisions (2026-12-03). These close the questions they name:
 
-- **Driving hand-off.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. Gameplay hands input over through `IVehicleEntry`. Vehicles does not own the driving controller before that hand-off.
+- **Driving hand-off.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. The call that commits that is `HandOverInput`. The other entry methods are `RequestEnter`, `RequestExit`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`, copied from Gameplay PR #1. The Milestone 2 test actor is `DowSandboxVehicle`. Details are in the entry-contract section below.
 - **Traffic side.** Left-hand. Bangladesh drives on the left.
 - **Era and BRT.** Present-day Dhaka. The opening area has no BRT. `bus_brt` stays a deferred catalog entry and is out of scope until a later area.
 - **MRT Line-6.** The elevated viaduct runs through this area [S55]. The road graph must carry clearance height and pier obstructions. Clearance metres, pier size, and pier spacing are not in that source and stay TBD.
 - **Names and marks.** Real brand names are allowed. On-screen marks for now are the brand name plus a generic or stylized mark. Real manufacturer logos remain an open owner decision.
-- **Dev machine.** MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). Budget numbers in `02`, `04`, and `05` are unprofiled proposals for that machine. The engine is still unselected; the Architect is re-evaluating it.
+- **Dev machine.** MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). Budget numbers in `02`, `04`, and `05` are unprofiled proposals for that machine. The engine is still unselected. The Architect has proposed Godot 4 rather than Unreal for this machine; that proposal is pending the owner's approval and is not an ADR.
 
 ## A. For the Chief Architect (id 2b4d0b4e-…)
 Decisions still open:
-1. **Engine & version** (still open under ADR-0002). Candidates only: Unity / Unreal / Godot / custom, plus language(s) and physics backend. This fixes: wheel-collider vs custom raycast solver, ECS/jobs availability for traffic, determinism guarantees. No engine named outside an ADR is the project choice.
+1. **Engine & version** (still open under ADR-0002). The Architect has proposed Godot 4, rather than Unreal, for the Mac dev machine. That proposal is pending the owner's approval. Until an ADR accepts an engine, these interfaces stay free of engine types: no Unreal actor or interface type, and no Godot node type, in `IVehicleEntry`. Language and physics backend are still open. That choice fixes wheel-collider vs custom raycast solver, job availability for traffic, and determinism guarantees.
 2. **Code layout, after an engine ADR.** `docs/vehicles/` is already the notes path. Proposed later names, only once project files are allowed: `/Source/Vehicles/`, `/Source/Traffic/`, `/Content/Vehicles/`. Confirm those names with the Chief Architect. Do not add them in a docs change.
 3. **Coordinate system**: units (assume metres), up axis, coordinate handedness, world origin and floating-origin/rebasing policy for large worlds; world size. Traffic side is already decided: left-hand. That is separate from the engine's axis convention.
 4. **Simulation loop**: fixed physics step is a proposal of 60 Hz for the MacBook Air M2, with a 30 Hz fallback before raising the full-physics count (`02`). Threading model, and whether AI/traffic runs in jobs, are still open. Frame budget proposal: ≤ 2.0 ms CPU for traffic and ≤ 8 full-physics vehicles (`04`). Unprofiled.
 5. **Data format** for definitions (proposal: JSON/YAML `VehicleDef`, hot-reloadable), asset pipeline format (glTF/FBX), naming convention.
 6. **Streaming model**: chunk size, load/unload callbacks, stable IDs for edges/nodes across chunk boundaries.
 7. **Shipping platform** beyond the dev laptop is still open. The dev machine is a MacBook Air M2. Poly, texture, agent, and physics-step figures in `05` / `04` / `02` are proposals for that machine (entry-level Apple Silicon GPU, no dedicated VRAM).
-8. **Input and camera — decided.** Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. The hand-off is `IVehicleEntry`. The old proposal that Vehicles owns the driving controller from the start is withdrawn.
+8. **Input and camera — decided.** Names and signatures are Gameplay's, from PR #1 at `78127f2`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. Seated look is handed-over input. The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. The Milestone 2 test actor is `DowSandboxVehicle`. The entry-contract section below is the copy this pack follows. The old proposal that Vehicles owns the driving controller from the start is withdrawn.
 9. **Event bus / interfaces** to other systems: pedestrians, police/wanted, missions, audio, save/load, weather, damage VFX.
-10. **Networking**: single-player only? (affects determinism needs).
+10. **Networking.** Milestone 2 is offline single-player (assumption). Determinism in `02` has to satisfy that assumption for Milestone 2. A later networked game is not decided here.
 11. **Left-hand traffic — decided.** Bangladesh drives on the left. Directed edges and turns follow that. RHD vehicle layouts in the catalog (for example [S36]) match the rule.
+
+## Entry contract (`IVehicleEntry`)
+
+Copied from Gameplay's `docs/gameplay/interaction-and-vehicle-flow.md` on `feature/gameplay` at `78127f2` (PR #1). This section uses those names. It does not add methods and it does not use an engine type in a signature. `PlayerId` in that note is a stable id, not a raw pointer.
+
+### `DowSandboxVehicle`
+
+`DowSandboxVehicle` is the minimal drivable CNG-based test vehicle that implements `IInteractable` and `IVehicleEntry`. Gameplay's Milestone 2 task M2-7 depends on this actor. Gameplay does not build a stand-in driving controller or a stand-in vehicle camera for that test. The driving controller and the vehicle camera hooks on this actor start when `HandOverInput` returns and stop on `ReleaseInput`.
+
+The name is engine-neutral. If an ADR later accepts Unreal, the type would be `ADowSandboxVehicle`. If an ADR accepts Godot, it would be a `DowSandboxVehicle` scene or class. Neither spelling is the contract. The contract is the method list below.
+
+### Methods this pack implements
+
+| Method | Signature and meaning, as written in PR #1 |
+|---|---|
+| `RequestEnter` | `RequestEnter(playerId, seat) -> EnterGrant \| EnterDenied`. Milestone 2 call: `RequestEnter(playerId, Seat.Driver)`. Reserves the seat. Does not hand input over. `EnterGrant` is `{ seatId, seatWorldPose, enterAnimHint }` and carries no camera profile. Denied reasons in that note: `Occupied`, `Locked`, `TooFast`, `Destroyed`, `Unavailable`. |
+| `RequestExit` | `RequestExit(playerId, seatId, preferredSide) -> ExitGrant \| ExitDenied`. `preferredSide` is `Left`, `Right`, or `Auto`. Call `SuspendInput` first. `ExitGrant` is `{ worldPose, yaw, exitAnimHint }`. Denied reasons: `NoValidPoint`, `Busy`, `Destroyed`. |
+| `HandOverInput` | `HandOverInput(playerId, seatId)`. Seated commit. When it returns, Vehicle owns the driving controller, driving input, seated look, and the vehicle camera hooks. Vehicle may simulate driving only after this returns. Until it returns, Vehicle must not simulate driving input and must not enable vehicle camera hooks. |
+| `SuspendInput` | `SuspendInput(playerId)`. Pause, cutscene, or exit in progress. Vehicle zeros driving control and holds the camera hooks. The seat and the handoff remain. |
+| `ResumeInput` | `ResumeInput(playerId)`. Exit was denied, or pause or cutscene ended, and the player is still seated. Vehicle still owns the driving controller and the camera hooks. |
+| `ReleaseInput` | `ReleaseInput(playerId)`. Exit committed, or `ForceExit`. Vehicle drops the driving controller and the camera hooks. |
+
+Seated look, the camera look input while the player is seated, is part of the input `HandOverInput` hands over. Gameplay keeps `ExitVehicle` and `Pause`. Those two are not part of the handover.
+
+The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. Before `HandOverInput`, Player owns that transform. While seated, Vehicle owns it (attach, park, or hide). Inside `ReleaseInput`, Vehicle writes `ExitGrant.worldPose` once, then transform ownership returns to Player before `OnExitCommitted`.
+
+PR #1 also names `CanEnter(playerId, seat) -> bool`, `CancelEnter(playerId)`, `GetSeatWorldPose(seatId)`, `OnExitCommitted(playerId)`, and `ForceExit(playerId, fallbackPose?)`. `DowSandboxVehicle` uses those names as written there. `CancelEnter` is illegal after `HandOverInput` without an exit. `MaxEnterSpeed` is still unset; this note does not pick a number. Gameplay does not write `ControlState`. After `HandOverInput`, the driving controller on `DowSandboxVehicle` fills throttle, brake, steer, handbrake, horn, and gear request from the devices it owns (`02`).
 
 ## B. For World Generation (id 18b7bba1-…): road graph requirements
 Please define (or accept this proposal as a starting point) a **road graph** exported per streaming chunk. All of the below is required for the traffic design in `04`.
