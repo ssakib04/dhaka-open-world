@@ -1,5 +1,6 @@
 # Module boundaries & ownership (Proposed, rev 2)
 Paths follow the existing repo case (`data/`, `tools/`, `tests/`, `docs/<role>/`) plus new `libs/`, `game/`, `extensions/`, `config/` (to be added to `AGENT_RESPONSIBILITIES.md`). Branch names are from that file.
+Platform-specific code lives only in `libs/dow_core/platform/` (Architect-owned, already covered by `libs/dow_core/**`).
 | Role (branch) | Owns (write) | May read/call | Public API (Architect-reviewed) |
 |---|---|---|---|
 | Chief Architect (`feature/architecture`) | root `*.md` docs, `docs/architecture/**`, `data/schemas/**`, `libs/dow_core/**`, `CODEOWNERS` | all | all contracts |
@@ -11,7 +12,7 @@ Paths follow the existing repo case (`data/`, `tools/`, `tests/`, `docs/<role>/`
 | Story & Mission (`feature/missions`) | `libs/dow_mission/**`, `game/modules/mission/**`, `data/missions/**`, `docs/story/**` | Gameplay/World/NPC/Vehicle public APIs | mission graph schema, `IMissionHost` |
 | Audio (`feature/audio`) | `game/modules/audio/**`, `game/assets/audio/**`, `docs/audio/**` | event bus | `IAudioEvents` listener |
 | Environment Art (`feature/environment`) | `game/assets/environment/**`, `game/assets/materials/**`, `tools/art/**`, `docs/art/**` | tile content IDs | `game/assets/environment/registry.json` |
-| QA & Performance (`feature/optimization`) | `tests/**`, `tools/qa/**`, `.github/workflows/**`, `config/perf/**`, `docs/qa/**` | everything (read) | budgets, test harness |
+| QA & Performance (`feature/optimization`) | `tests/**`, `tools/qa/**`, `.github/workflows/**`, `config/perf/**`, `docs/qa/**`; also owns the T5 Windows CI workflow and `tools/qa/perf_run` | everything (read) | budgets, test harness |
 
 ## Rules
 1. One owner per path (CODEOWNERS). Cross-owner change = PR to owner; `data/schemas/**` and any public interface header also need Architect approval.

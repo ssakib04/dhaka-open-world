@@ -119,9 +119,11 @@ All numbers are **heat-soaked** (≥ 15 min continuous run) on the Owner's Mac; 
 | Visible triangles | ≤ 2 M (using LOD/imposters beyond 120 m) | — |
 | View distance (dense) | 300 m dense core; low-detail tiles to 600 m | — |
 | Tile streaming | ≤ 3 ms/frame amortised; no frame > 50 ms on tile load | ≤ 5 ms |
-| Memory (game process) | ≤ 3 GB on an 8 GB Mac; ≤ 6 GB if Owner has ≥ 16 GB (Q4) | ≤ 10 GB RAM / 7 GB VRAM |
+| Memory (game process) | **≤ 3 GB** (Owner's Mac has 8 GB unified RAM, confirmed; macOS + editor/tools share it; no ≥16 GB tier planned) | ≤ 10 GB RAM / 7 GB VRAM |
 | Editor memory (M2-scale scene) | ≤ 3 GB | — |
 | Tile size on disk (exported) | ≤ 8 MB per 256 m tile | ≤ 20 MB |
 | Repo LFS usage | ≤ 2 GiB (free quota 10 GiB) | — |
 | CI T0–T2 wall time | ≤ 10 min per PR on free runners | — |
 QA/Perf owns `/config/perf/budgets.json`; the agent ratifies or changes these numbers after S-0.
+
+**Windows:** budgets are set for the weakest target (8 GB M2 Air). Windows is verified by CI builds/tests (T5) and community-tester benchmark JSONs, not local measurement (TECHNICAL_DECISIONS.md ADR-010). Modules must not use platform-specific APIs outside `libs/dow_core/platform/`.

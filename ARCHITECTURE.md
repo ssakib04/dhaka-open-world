@@ -7,15 +7,15 @@ Decisions and evidence: `TECHNICAL_DECISIONS.md`. Contracts, budgets and process
 Original, geographically accurate open-world Dhaka (GTA-VI-class *quality reference*, nothing copied). First playable area: **Mirpur 10/11, Pallabi, Agargaon**. Pillars: authentic street-level density (traffic, rickshaws/CNGs/buses, crowds), streamed world, drivable vehicles, mission-driven story.
 Owner decisions (2026-12-04): real Dhaka brands and landmarks allowed; OSM ODbL accepted; everything free (no paid LFS/tools/assets/engines); free Git LFS limits only; PRs into `develop`.
 Reality check: the dev machine is a fanless MacBook Air M2 (ADR-001); "GTA-VI quality" is an art-direction reference, **not** a Milestone 2 target.
-Still open: Mac RAM size and macOS version (Q4), second GPU machine? (Q5), shipping platform (Q6).
+Owner answers (quoted): "My Mac has 8 GB RAM"; second PC: "No, only the Mac"; demo: "Demo on Mac and Windows"; engine: "Yes, Godot 4 approved pending the S-0 spike". Still open: macOS version and free disk (Q4b).
 
 ## 2. Assumptions (labelled)
-- **A1** Dev HW: MacBook Air M2, RAM unknown (plan for 8 GB, note changes at ≥16 GB), macOS version unknown. Fanless ⇒ judge performance **heat-soaked**.
+- **A1** Dev HW: MacBook Air M2, **8 GB unified RAM (confirmed)**, only machine; macOS version/disk unknown. Fanless ⇒ judge performance **heat-soaked**. All budgets must fit 8 GB total system memory.
 - **A2** CI: free GitHub runners only (Linux x64, macOS arm64 3 CPU/7 GB/14 GB disk). No GPU runners. Perf tests run locally.
 - **A3** M2 scope (§6) and **30 fps at 1280×720 internal render, upscaled** (Proposed).
-- **A4** Pre-revenue, free-only, Mac-first.
+- **A4** Pre-revenue, free-only, Mac-first dev; **demo ships on Mac and Windows**; Windows is covered by CI builds + community testers (ADR-010), not local measurement.
 
-## 3. Tech stack (Proposed; ADR-001..009)
+## 3. Tech stack (ADR-001 Owner-approved pending S-0; others Proposed; ADR-001..010)
 | Layer | Choice |
 |---|---|
 | Engine | **Godot 4.7.x** (exact patch pinned at S-0), native Metal driver on macOS, Forward+ or Mobile renderer (decide at S-0) |
@@ -73,7 +73,7 @@ Lowercase paths aligned with the existing tree (`data/`, `tools/`, `tests/`, `do
 | Step | Output | Gate |
 |---|---|---|
 | P0 (no engine) | repo skeleton, schemas, `dow_core`, CI T0/T1, road graph + tile libs with unit tests, Geo Researcher delivers 0.25–1 km² dataset | schema validation + tests pass on free runners |
-| **S-0 spike (≤2 wk)** | Godot spike on the Owner's M2 Air (criteria in ADR-001) (+ S-0b UE lighter-config only if RAM ≥ 16 GB) | ADR-001 Accepted or re-opened |
+| **S-0 spike (≤2 wk)** | Godot spike on the Owner's M2 Air (criteria in ADR-001, incl. Windows CI export; S-0b UE dropped: 8 GB Mac) | ADR-001 fully Accepted (Owner pre-approved) or re-opened |
 | P1 | Godot project, headless CI (T2), one generated tile with greybox buildings from footprints, player walks | T2 passes; perf baseline recorded locally |
 | P2 | road meshes from graph, one drivable vehicle, lane-following traffic (greybox) | vehicle/traffic contract tests |
 | P3 | statistical/lite pedestrians on sidewalks, crossings, signals | budgets in INTEGRATION_GUIDELINES §7 |
@@ -141,8 +141,9 @@ Rules: arrows = "depends on"; no cycles; Audio and QA are observers only; dotted
 | R10 | Real brands/landmarks (allowed) — trademark/likeness details | Low/Med | provenance + depiction notes (Geo G8); no copied logo imagery without licence note |
 | R11 | Engine/version churn (Godot minor releases; godot-cpp ABI) | Med/Med | pin version; upgrade only via ADR |
 | R12 | Free-only: no paid assets/tools/LFS | Med/High | ADR-009; own/procedural/free-licence assets with provenance |
-| R13 | Owner's Mac RAM/macOS unknown; the Mac is also the only perf-test machine | High/Med | Q4; S-0 records specs; keep editor ≤ 3 GB scenes; tolerate 8 GB |
-| R14 | Key-person risk: all GPU truth comes from one laptop | Med/Med | scripted perf runs, committed JSON results, Q5 (second machine) |
+| R13 | Mac has only 8 GB RAM (confirmed) and is the only perf-test machine; macOS version unknown | High/Med | Q4b (macOS/disk); S-0 records specs; keep editor ≤ 3 GB scenes; tolerate 8 GB |
+| R14 | Key-person risk: all GPU truth comes from one laptop | Med/Med | scripted perf runs, committed JSON results; no second machine (Q5 = no) |
+| R15 | Windows performance cannot be measured locally (no Windows machine) | Med/High | ADR-010: T5 Windows CI builds, portable-by-construction rules, budgets for weakest target, community tester JSONs, release gate |
 
 ## 10. Needs from the Geo Researcher
 Full list: `docs/architecture/geo-researcher-requests.md` (unchanged in substance; M2 core area reduced to 0.5 km × 0.5 km inside a ~1 km² streamed area). Priority: (1) anchor lat/lon + bboxes (core 0.5 km × 0.5 km, streamed 1 km², full first-area polygon); (2) OSM audit with gap list; (3) provenance/licence manifest per dataset (ODbL attribution text); (4) building height/levels evidence; (5) road width/lane survey; (6) landmarks and brand list with depiction notes; (7) traffic/pedestrian behaviour references.

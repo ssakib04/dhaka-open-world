@@ -2,7 +2,7 @@
 
 ADR log. Status values: **Proposed** (not binding), **Accepted** (binding), **Superseded**.
 Owner of this file: Chief Architect. Any agent may propose an ADR via PR; only the Architect accepts.
-Rev 2 — 2026-12-04 (supersedes rev 1, which assumed a Windows 11 + 8 GB-VRAM GPU PC). Evidence was read from official pages on that date (URLs in each ADR); anything not read from an official page is marked **[unverified]** or **[third-party]**.
+Rev 3 — 2026-12-04 (Owner answers folded in: 8 GB Mac, no second PC, Mac+Windows demo, Godot 4 approved pending S-0; ADR-010 added). Rev 2 superseded rev 1, which assumed a Windows 11 + 8 GB-VRAM GPU PC. Evidence was read from official pages on that date (URLs in each ADR); anything not read from an official page is marked **[unverified]** or **[third-party]**.
 
 ## Facts vs assumptions (read first)
 
@@ -13,23 +13,24 @@ Rev 2 — 2026-12-04 (supersedes rev 1, which assumed a Windows 11 + 8 GB-VRAM G
 | Team = AI agents committing via git (Gameplay, WorldGen, QA/Perf, Vehicle/Traffic, NPC, EnvArt, Geo Researcher, Story/Mission, Audio) | FACT |
 | **Dev machine = MacBook Air M2** (macOS, Apple silicon, integrated GPU, unified memory, fanless → thermally throttles) | FACT (Owner, via CTO: "i'm using a mac air m2") |
 | Owner decisions (2026-12-04): real Dhaka brands/landmarks allowed; ODbL accepted; **everything free** (no paid LFS/tools/assets/engines); stay within free Git LFS limits; PRs into `develop`, nothing to `main` without review | FACT (Owner, via CTO) |
-| **A1 — Dev hardware:** MacBook Air M2. **RAM size UNKNOWN (8, 16 or 24 GB), macOS version UNKNOWN, SSD free space UNKNOWN.** Plans below assume the worst plausible case (8 GB) and note what changes at ≥16 GB | ASSUMPTION → **OPEN QUESTION Q4 to Owner** |
+| **A1 — Dev hardware:** MacBook Air M2 with **8 GB unified RAM** (Owner: "My Mac has 8 GB RAM"); only machine available (Owner: "No, only the Mac"). macOS version and free disk **still UNKNOWN** (Q4b) | FACT (RAM, single machine) / UNKNOWN (macOS, disk) |
 | **A2 — CI:** free GitHub-hosted runners only (public repo ⇒ standard runners free). No GPU runners. GPU/perf tests run locally on the Owner's Mac | ASSUMPTION (consistent with free-only) |
 | **A3 — Milestone 2 scope:** see ARCHITECTURE.md §6 (reduced vs rev 1) | ASSUMPTION (Proposed) |
-| **A4 — Business:** pre-revenue, free-only, Mac-first dev; shipping platforms (macOS and/or Windows) undecided | ASSUMPTION |
+| **A4 — Business:** pre-revenue, free-only, Mac-first dev; **M2 demo ships on Mac and Windows** (Owner: "Demo on Mac and Windows"). Windows cannot be measured locally → ADR-010 | FACT (platforms) / ASSUMPTION (rest) |
 | Target fps / resolution: **30 fps at 1280×720 internal render, upscaled** | PROPOSED (for Owner to confirm) |
 
-**Open questions for Owner:** Q4 — Mac RAM (Apple menu → About This Mac), macOS version, free disk space; Q5 — is a second (Windows/Linux) machine ever available for GPU testing? Q6 — shipping platform(s) for M2 demo?
+**Answered by Owner (2026-12-04, relayed by CTO, quoted):** Q4 RAM = "My Mac has 8 GB RAM"; Q5 second PC = "No, only the Mac"; Q6 demo platform = "Demo on Mac and Windows"; engine = "Yes, Godot 4 approved pending the S-0 spike".
+**Still open:** Q4b — macOS version and free disk space (Apple menu → About This Mac; Finder/Storage); needed before pinning Godot/Xcode versions and sizing the local cache.
 
 ---
 
 ## ADR-001 — Game engine: Godot 4 (primary), UE5 kept as conditional alternative; gated by spike S-0
 
-- **Status:** Proposed (rev 2; **changed from rev 1 "UE5"**) · **Date:** 2026-12-04
-- **Deciders:** Chief Architect; CTO to confirm; Owner to answer Q4–Q6.
+- **Status:** **Accepted-by-Owner, pending spike S-0** (rev 3; rev 2 was Proposed; **changed from rev 1 "UE5"**) · **Date:** 2026-12-04
+- **Deciders:** Chief Architect (recommends); Owner approved Godot 4 pending S-0 ("Yes, Godot 4 approved pending the S-0 spike", relayed by CTO). Binding for planning; becomes fully Accepted only when S-0 passes, and is re-opened if S-0 fails.
 
 ### Context
-Hardware is a fanless M2 MacBook Air (RAM unknown, likely 8–16 GB), everything must be free, CI is free GitHub runners, the team is AI agents working text-first through git, and free Git LFS is small (10 GiB storage + 10 GiB/month bandwidth). The brief asks for a dense open-world Dhaka at a GTA-class quality *reference*; on this hardware the achievable fidelity ceiling is set by the Mac, not by the engine.
+Hardware is a fanless M2 MacBook Air with 8 GB RAM (Owner-confirmed), everything must be free, CI is free GitHub runners, the team is AI agents working text-first through git, and free Git LFS is small (10 GiB storage + 10 GiB/month bandwidth). The brief asks for a dense open-world Dhaka at a GTA-class quality *reference*; on this hardware the achievable fidelity ceiling is set by the Mac, not by the engine.
 
 ### Evidence (official sources, read 2026-12-04)
 **UE5 on Apple silicon**
@@ -79,7 +80,7 @@ Hardware is a fanless M2 MacBook Air (RAM unknown, likely 8–16 GB), everything
 
 ### Decision
 **Adopt Godot 4.x (latest 4.7.x stable, exact patch pinned at S-0) as the runtime/editor**, GDScript for glue, **C++ (GDExtension via godot-cpp + our engine-free `libs/`) for hot simulation paths** (traffic, crowds, tile streaming). Keep the architecture engine-agnostic (ADR-002) so a later switch to UE5 on stronger hardware remains possible.
-**UE5 is not rejected for the long term.** Re-open ADR-001 if Owner answers Q4 with ≥16 GB (or a second capable PC exists) *and* wants UE-class fidelity; the lighter UE config (forward shading, Nanite/VSM off, Lumen software or off, baked/stationary lighting) would then be spiked on that machine.
+**UE5 is conditional only (rev 3).** Owner answers: 8 GB RAM and no second PC, so UE5 is not viable now (Epic minimum 16 GB on Mac). Re-open only if the Owner later gets a Mac with ≥16 GB (or a second capable PC) *and* wants UE-class fidelity; the lighter UE config (forward shading, Nanite/VSM off, Lumen software or off, baked/stationary lighting) would then be spiked on that machine.
 
 ### Why the answer changed from rev 1
 Rev 1 chose UE5 because Nanite, Lumen, World Partition and Mass came in-box on a Windows PC. On an M2 Air: (1) Epic's own minimum is 16 GB RAM and Nanite/VSM are Beta and Lumen HW RT experimental on M2; the right config turns them off, removing most of UE's edge; (2) UE cannot be installed or run on free CI runners; (3) free LFS (10 GiB) is easily exhausted by `.uasset` binaries; (4) a fanless Air throttles under UE editor + shader-compile load.
@@ -91,13 +92,14 @@ Rev 1 chose UE5 because Nanite, Lumen, World Partition and Mass came in-box on a
 - Godot 4.x C++ GDExtension ABI/version churn → pin version.
 
 ### Gate — spike S-0 (≤ 2 weeks; owner: QA/Perf + Architect). Run on the Owner's M2 Air (record RAM, macOS, heat-soaked results)
-Accept ADR-001 (Godot) only if **all** hold:
+Fully accept ADR-001 (Godot) only if **all** hold (Owner has pre-approved Godot pending this gate):
 1. `godot --headless --check-only/--import/--export-pack` and an engine-free unit-test suite run green on free GitHub **ubuntu-latest** and **macos-latest (arm64)** runners (workflow committed; link to run).
 2. A placeholder 500 m × 500 m scene (≥ 600 box buildings via MultiMesh/instancing, one terrain/road mesh, directional light, baked or simple lighting) renders at **≥ 30 fps at 1280×720 internal** on the M2 Air after a **15-minute heat-soak** (throttled state), Metal driver, Forward+ or Mobile (record which).
 3. 400 instanced pedestrians (statistical LOD) + 60 animated + 30 simulated vehicles: game-thread logic ≤ 8 ms measured on the same run.
 4. Tile streaming: load/unload a 256 m tile (from the WorldTile contract) with no frame > 50 ms.
-5. Editor stays responsive: editor RAM ≤ 3 GB for the scene above (so it works on an 8 GB Mac).
-If 1 fails ⇒ CI plan falls back to engine-free tests only. If 2–3 fail ⇒ shrink M2 scope (ARCHITECTURE.md §6) before switching engines. If Q4 = ≥16 GB, additionally run **S-0b**: UE 5.8+ lighter-config empty open-world (Nanite/VSM off, Lumen off, forward) measuring the same targets; compare and re-decide.
+5. Editor stays responsive: editor RAM ≤ 3 GB for the scene above and total system memory pressure stays out of "red" with editor + browser + one agent tool open (**8 GB Mac, confirmed**).
+6. Windows path (ADR-010): the same project exports for Windows on a free `windows-latest` runner and the headless smoke scene runs there (workflow committed; link to run).
+If 1 fails ⇒ CI plan falls back to engine-free tests only. If 2–3 fail ⇒ shrink M2 scope (ARCHITECTURE.md §6) before switching engines. **S-0b (UE lighter config) is dropped** while the Owner has only an 8 GB Mac; run it only if the hardware changes (≥16 GB). If criterion 1 or 6 fails ⇒ CI falls back to engine-free tests for that OS.
 
 ---
 
@@ -142,12 +144,24 @@ If 1 fails ⇒ CI plan falls back to engine-free tests only. If 2–3 fail ⇒ s
   - **T3** perf capture (frame time, memory, hitches) — **local on the Owner's M2 Air**, scripted (`tools/qa/perf_run.sh`), results committed as small JSON; always report heat-soaked numbers.
   - **T4** weekly: macOS arm64 export smoke (`macos-latest`, ≤ 14 GB disk).
   - Constraints to respect: job ≤ 6 h; ≤ 5 concurrent macOS jobs; artifact storage 500 MB; cache 10 GB. PRs must pass T0–T2.
+  - **T5 (new, Windows)** — `windows-latest`: engine-free C++ build and tests (MSVC), Godot headless `--import`/`--check-only`/smoke scene, and `--export-release` Windows build as a weekly artifact (see ADR-010). PRs must pass T0–T2; T5 runs on PRs touching `libs/`, `extensions/`, or `game/` once enabled, otherwise nightly.
 - **Not available free:** GPU runners; UE5 in any tier.
 
 ## ADR-009 — Free-only constraint and Owner decisions
 - **Status:** Accepted-by-Owner (recorded) · **Date:** 2026-12-04
 - **Decisions (Owner, relayed by CTO):** no paid anything (LFS, tools, assets, engines); stay within free Git LFS limits; if free LFS is insufficient keep large binaries out of git with reproducible download/generation scripts; real Dhaka brands/landmarks allowed; ODbL accepted; agents commit to own feature branches and open PRs into `develop`, nothing merges to `main` without review.
 - **Consequences:** engine must be $0 with no royalty cliff in M2–M4 (Godot MIT; UE5 free <$1M and Unity free <$200K also free but not equally viable on this hardware); assets: no paid marketplace content, only own/procedural/free-licence assets with provenance in `ASSET_SOURCES_AND_LICENSES.md` and `data/assets-manifest.json`; CI: free runners only; real brands/landmarks still need accurate depiction notes from the Geo Researcher (no trademark logos copied from copyrighted imagery without a licence note).
+
+## ADR-010 — Windows coverage without a Windows dev machine
+- **Status:** Proposed · **Date:** 2026-12-04 (new in rev 3)
+- **Context:** Owner: demo ships on Mac **and** Windows; only an 8 GB M2 Air exists; free CI has no GPU. Windows frame-time, GPU-driver and input behaviour therefore **cannot be measured by us**.
+- **Decision (all free):**
+  1. **Build/test parity in CI (T5):** `windows-latest` free runner (public repo; runner specs to be recorded from the first run **[unverified until the first T5 run]**) builds the engine-free libs and GDExtension with MSVC, runs unit/contract tests, runs Godot headless smoke, and exports a Windows build as a CI artifact. This catches compile errors, path/line-ending/case-sensitivity bugs and missing DLLs, not performance.
+  2. **Portable-by-construction rules:** no platform-specific APIs outside `libs/dow_core/platform/`; forward slashes and `res://`/`user://` only; no case-colliding filenames (checked by T0); fixed-timestep simulation so behaviour does not depend on frame rate; deterministic seeds for traffic/crowd.
+  3. **Performance on Windows is covered by scaling, not measurement:** budgets are set for the weakest target (8 GB M2 Air, 30 fps, 720p). A Windows machine with an integrated Intel/AMD GPU is expected to be in the same range **[unverified]**; the game ships with quality presets and a resolution-scale setting so lower-end Windows PCs can adjust.
+  4. **Community testers (free):** from Milestone 2 onward, publish the CI Windows artifact as a GitHub pre-release; testers run `tools/qa/perf_run` (built-in scripted benchmark that writes a small JSON: CPU/GPU model, OS, RAM, avg/p99 frame time, peak memory) and attach the JSON to a GitHub issue using a template owned by QA/Perf. The Owner recruits testers; no telemetry is sent automatically (opt-in file only).
+  5. **Release gate:** no "Windows supported" claim until at least **three** independent tester JSONs on distinct hardware meet the budget or the shortfall is documented.
+- **Consequences:** Windows perf risk is accepted and made visible (new risk R15); QA/Perf owns the T5 workflow, the issue template, and `tools/qa/perf_run`.
 
 ## Template for new ADRs
 ```
