@@ -1,3 +1,7 @@
-# Architecture notes
-
-Working notes for system boundaries, data flow, and runtime structure live in this directory. The Chief Architect owns it. Accepted decisions are copied into `TECHNICAL_DECISIONS.md`. This directory is empty of notes on purpose: the bootstrap does not choose an engine or a world format.
+# docs/architecture/
+Index (all **Proposed** until Architect marks Accepted):
+- `module-boundaries.md` — modules, owned paths, allowed dependencies, review rules
+- `dependency-graph.md` — canonical mermaid graph
+- `coding-standards.md` — C++/Python/data/commit standards
+- `geo-researcher-requests.md` — data deliverables needed from the Geo Researcher
+Contracts live in `../../INTEGRATION_GUIDELINES.md` §3 and as JSON Schema in `/Data/schemas/`.
