@@ -88,15 +88,15 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 ### 2.4 Automated playthrough / smoke
 
 - **What:** Headless or lab boots of a real (or reduced) build. For Milestone 2, the intended critical path is: start the game, appear in the opening district, walk the third-person player, enter and drive the one vehicle on real roads through the four connected areas, quit cleanly. Later milestones add streaming stress, traffic, missions, save/load, and a short scripted playthrough.
-- **When it applies:** After a packable build exists and can run without a human at the desk (true headless, offscreen, or a dedicated agent machine with a GPU if the engine requires it).
+- **When it applies:** After a packable build exists and can run without a human at the desk (true headless, offscreen, or a dedicated agent machine if the engine requires a display). A smoke runner is not the performance reference machine in `PERFORMANCE-BUDGET.md`.
 - **Pass criteria (planned):** Boot-to-interactive within the agreed timeout; the smoke script completes; the process exits 0; no fatal or denylisted error logs; a crash is a fail. Formal M2 acceptance checks are still TODO in the backlog; this smoke description is a QA plan, not those missing checks.
 
 ### 2.5 Performance
 
-- **What:** Repeatable runs against the budgets in `PERFORMANCE-BUDGET.md` (FPS and frame time, memory, streaming hitches, draw calls, traffic and NPC density).
+- **What:** Repeatable runs against the budgets in `PERFORMANCE-BUDGET.md` (FPS and frame time, one unified-memory budget, streaming hitches, Metal submissions, traffic and NPC density, and a sustained-load soak). The proposed reference machine is the owner’s MacBook Air M2 (Apple silicon, integrated GPU, unified memory, passive cooling, Metal). That choice is a QA constraint for the budget template, not an accepted platform ADR.
 - **When it applies:** After a measurable playable prototype exists. This matches `ARCHITECTURE.md`: “Define performance budgets only after a playable prototype can be measured.”
-- **Pass criteria (planned):** Metrics come from an actual run on named hardware or a named CI runner class, on a named commit SHA, and are compared to an **accepted** budget.
-- **Honesty:** A document of target numbers is not a performance test. All numbers in `PERFORMANCE-BUDGET.md` are proposed assumptions. They are not merge gates. See `HONESTY-RULES.md`.
+- **Pass criteria (planned):** Metrics come from an actual run on that MacBook Air M2, with the configuration read from the machine, on a named commit SHA, over the sustained window rather than a short burst, and are compared to an **accepted** budget. A free CI runner is not that machine. Its result stays labelled “CI runner only” until a real M2 run calibrates it.
+- **Honesty:** A document of target numbers is not a performance test. All numbers in `PERFORMANCE-BUDGET.md` are proposed assumptions. No measurement has been taken, and nothing in that file is a claim about M2 performance. They are not merge gates. See `HONESTY-RULES.md`. Profiling stays on free tools (Xcode Instruments, the engine’s built-in profiler, and the other free tools named in the budget).
 
 ### 2.6 Outside the automated pyramid (still required for release confidence)
 
@@ -112,8 +112,9 @@ The bootstrap tree at `813d152` has no `.github/` workflows. The following is th
 
 - Every pull request, and every update intended for `develop` or `main`, should receive an automated check. A green check is evidence. A missing workflow is not a pass.
 - Prefer **headless or offscreen** execution so CI can boot the build without a player at the desk.
-- If the chosen engine cannot run truly headless, document the minimum runner (GPU, display server, or dedicated lab). Do not claim “CI smoke passed” for a job that was skipped.
-- Fail closed: a job that cannot start (missing license, missing artifacts, skipped for “no GPU”) is not a pass. Mark it skipped or failed, and say so in the PR.
+- If the chosen engine cannot run truly headless, document the minimum runner (display, or a dedicated lab). Do not claim “CI smoke passed” for a job that was skipped.
+- Fail closed: a job that cannot start (missing license, missing artifacts, skipped because the runner cannot present a frame) is not a pass. Mark it skipped or failed, and say so in the PR.
+- Performance numbers for the budgets are proposed for the owner’s MacBook Air M2. A free GitHub-hosted runner is not that laptop. Do not report a runner trace as an M2 result. Tools for that machine stay free (Xcode Instruments, the engine profiler). Do not add a paid profiler or a paid device lab.
 - Cache compilers and packages. Do not cache test results as a substitute for a new run.
 - Job logs must record the commit SHA, runner image, and (when relevant) quality preset and scene.
 
@@ -124,7 +125,7 @@ The bootstrap tree at `813d152` has no `.github/` workflows. The following is th
 3. **Data-pipeline validation** — on changed data, plus a periodic full-world pass; include licence-register presence where catalogue files are added.
 4. **Headless (or documented-lab) build** — produce an artifact from the PR commit.
 5. **Integration and smoke** — boot that artifact; run the smoke script appropriate to the milestone.
-6. **Perf smoke** — on every PR only if it is cheap and stable; otherwise nightly or on-demand against a named scene in the opening district. Compare results to `PERFORMANCE-BUDGET.md` only after those numbers are accepted, not while they remain proposed.
+6. **Perf smoke** — on every PR only if it is cheap and stable; otherwise nightly or on-demand against a named scene in the opening district. A result that counts against `PERFORMANCE-BUDGET.md` is a sustained-window run on the owner’s MacBook Air M2, and only after those numbers are accepted. While they remain proposed, do not compare. A hosted-runner sample is “CI runner only” and is not a burst substitute for the soak.
 
 ### 3.3 Branching (repo policy plus GTA-1 direction)
 
@@ -143,7 +144,7 @@ A change is done only when all of the following are true, or explicitly waived w
 1. The change does what the ticket or brief asked, **in the committed code or docs**, not only in a chat message. (`ADR-0001`: the repository is the source of truth.)
 2. Relevant pyramid layers have **actually been run** on the change’s commit (or a clearly identified successor SHA), and the output is linked or pasted — once a harness exists. Until then, the author writes what they verified by hand, and the reviewer checks that statement (`INTEGRATION_GUIDELINES.md`). “Should pass” is not done.
 3. New behaviour has coverage at the lowest layer that can catch a regression, or the PR records a written reason why not.
-4. No new denylisted errors. No unexplained performance or memory regression against an **accepted** budget (proposed numbers are not yet gates).
+4. No new denylisted errors. No unexplained performance or memory regression against an **accepted** budget (proposed numbers are not yet gates). No measurement has been taken on the MacBook Air M2. A short burst on another computer is not that result, and the memory check is the single unified-memory budget, not a separate VRAM cap.
 5. Docs this role owns (`docs/qa/`, `tests/`) are updated if the change alters how we test or measure.
 6. The merge-gate checklist below is completed with evidence, not just ticks.
 7. The change stays inside owned paths, or other path owners are included as required by `INTEGRATION_GUIDELINES.md`.
@@ -169,8 +170,9 @@ Tick only what was verified. Point at evidence for each item. See `DELIVERABLE-R
 
 **Performance** (only after budgets are accepted and a harness exists)
 
-- [ ] A perf smoke ran, or a justified waiver is recorded (“no runtime path touched”).
-- [ ] No unacknowledged breach of accepted budgets.
+- [ ] A sustained-window run on the owner’s MacBook Air M2 was recorded with a free tool, or a justified waiver is recorded (“no runtime path touched”). A burst-only capture does not tick this.
+- [ ] The memory figure is the shared unified-memory budget. No separate VRAM gate is applied.
+- [ ] No unacknowledged breach of accepted budgets. Proposed M2 figures are not gates, and no measurement has been taken yet.
 
 **Honesty and docs**
 
@@ -201,6 +203,7 @@ Revise this document when any of the following happen:
 - An engine ADR is accepted
 - A CI workflow or test harness exists
 - Formal Milestone 2 acceptance checks are written in the backlog or architecture docs
-- The first real smoke or performance run is captured
+- The first real smoke or performance run is captured, including a sustained window on the owner’s MacBook Air M2
+- The MacBook Air M2 configuration (panel size, unified memory, GPU core count) is read from the machine
 - GTA-1 or `INTEGRATION_GUIDELINES.md` changes branch or gate policy
 - Accepted budgets replace proposed ones in `PERFORMANCE-BUDGET.md`
