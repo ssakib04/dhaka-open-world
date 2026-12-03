@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_comment": "Hand-authored alley list (osm_way_id + optional dir). Intentionally EMPTY: no alleys have been surveyed or invented. See README.md and alley_edges.schema.json.",
+  "edges": []
+}

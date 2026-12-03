@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dow obstacle overlay v1",
+  "type": "object",
+  "required": ["version", "obstacles"],
+  "properties": {
+    "version": {"const": 1},
+    "obstacles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "polygon", "blocks_vehicles", "clearance_m", "source", "verified"],
+        "properties": {
+          "id": {"type": "string"},
+          "illustrative_only": {"type": "boolean", "description": "true = exporter ignores the entry (format examples)"},
+          "kind": {"enum": ["viaduct_deck", "pier", "overhead_structure", "other"]},
+          "polygon_crs": {"enum": ["local", "EPSG:4326"], "default": "local", "description": "local = metres east/north of the manifest origin_xy; EPSG:4326 = [lon, lat] pairs"},
+          "polygon": {"type": "array", "minItems": 3, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+          "blocks_vehicles": {"type": "boolean", "description": "true for piers/bollards-like solids; false for decks that only limit height"},
+          "clearance_m": {"type": ["number", "null"], "description": "vertical clearance above the road surface under the structure; null = unknown"},
+          "source": {"type": "string"},
+          "source_note": {"type": "string"},
+          "verified": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

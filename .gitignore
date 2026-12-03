@@ -1,0 +1,4 @@
+# Generated world-generation outputs, local virtualenv, and bytecode.
+out/
+.venv/
+__pycache__/
