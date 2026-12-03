@@ -12,6 +12,14 @@ python -m venv .venv && .venv/bin/pip install -r tools/worldgen/requirements.txt
 .venv/bin/python tools/worldgen/dow_pipeline.py --refetch  # re-query Overpass (retries across mirrors; can take a minute)
 .venv/bin/python tools/worldgen/verify_outputs.py          # read-back checks
 ```
+Road-graph export for the Vehicle/Traffic consumer (agreed v1 contract: [`docs/architecture/road-graph-export-feasibility.md`](../../docs/architecture/road-graph-export-feasibility.md) section 9):
+```
+.venv/bin/python tools/worldgen/fetch.py --extended      # extended Overpass query (restrictions, give_way, traffic_calming, extra POIs) -> out/cache/raw_overpass_v2.json
+.venv/bin/python tools/worldgen/road_graph_export.py     # -> out/road_graph/ (graph_manifest.json, chunk_<ix>_<iy>.json, restrictions_all.json, ...)
+.venv/bin/python tools/worldgen/verify_road_graph.py     # independent checks (ids, halo, junction polygons, schema); exit 1 on failure
+```
+Hand-authored inputs (obstacle polygons for the MRT viaduct/piers, per-edge width overrides): `tools/worldgen/overlays/` (empty by design; see its README).
+
 Options: `--tile 256` (metres), `--crs EPSG:32646` (any pyproj CRS string). The test bbox (Mirpur 10 core) is `BBOX` in `dow_pipeline.py` and `fetch.py`.
 
 Outputs: `out/tiles_<size>/tile_<ix>_<iy>.geojson`, `out/parquet/<layer>.parquet`, `out/manifest.json`, `out/stats.json`, `out/preview.png`, `out/verify.json`; caches in `out/cache/` (raw Overpass JSON, Copernicus DEM window, query, fetch log).
