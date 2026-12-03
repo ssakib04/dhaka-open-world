@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dow alley_edges overlay v1",
+  "type": "object",
+  "required": ["version", "edges"],
+  "properties": {
+    "version": {"const": 1},
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["osm_way_id", "source"],
+        "properties": {
+          "osm_way_id": {"type": "integer"},
+          "dir": {"type": ["integer", "null"], "enum": [0, 1, null], "description": "null = both directions; 0/1 = OSM node order / against it"},
+          "illustrative_only": {"type": "boolean", "description": "true = exporter ignores the entry (format examples)"},
+          "source": {"type": "string"},
+          "verified": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

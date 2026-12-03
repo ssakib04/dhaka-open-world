@@ -1,6 +1,6 @@
 # tools/worldgen
 
-Engine-neutral GIS-to-game pipeline prototype for Dhaka Open World (OSM -> local-metre road graph, building footprints, tiles). Design and results: [`docs/architecture/worldgen-architecture.md`](../../docs/architecture/worldgen-architecture.md). That note is in `docs/architecture/` because the Chief Architect defined that directory for working notes on system boundaries, data flow, and runtime structure. No other file in that directory was edited.
+Engine-neutral GIS-to-game pipeline prototype for Dhaka Open World (OSM -> local-metre road graph, building footprints, tiles). Design and results: [`docs/architecture/worldgen-architecture.md`](../../docs/architecture/worldgen-architecture.md). That note is in `docs/architecture/` because the Chief Architect defined that directory for working notes on system boundaries, data flow, and runtime structure. The architect's existing files in that directory were not edited.
 
 Data: Contains data from OpenStreetMap contributors, ODbL. Generated data is **not committed**: everything is written under `<repo>/out/` (gitignored).
 
@@ -12,13 +12,13 @@ python -m venv .venv && .venv/bin/pip install -r tools/worldgen/requirements.txt
 .venv/bin/python tools/worldgen/dow_pipeline.py --refetch  # re-query Overpass (retries across mirrors; can take a minute)
 .venv/bin/python tools/worldgen/verify_outputs.py          # read-back checks
 ```
-Road-graph export for the Vehicle/Traffic consumer (agreed v1 contract: [`docs/architecture/road-graph-export-feasibility.md`](../../docs/architecture/road-graph-export-feasibility.md) section 9):
+Road-graph export for the Vehicle/Traffic consumer (agreed v1.1 contract (`schema_version` 1.1): [`docs/architecture/road-graph-export-feasibility.md`](../../docs/architecture/road-graph-export-feasibility.md) section 9):
 ```
 .venv/bin/python tools/worldgen/fetch.py --extended      # extended Overpass query (restrictions, give_way, traffic_calming, extra POIs) -> out/cache/raw_overpass_v2.json
 .venv/bin/python tools/worldgen/road_graph_export.py     # -> out/road_graph/ (graph_manifest.json, chunk_<ix>_<iy>.json, restrictions_all.json, ...)
 .venv/bin/python tools/worldgen/verify_road_graph.py     # independent checks (ids, halo, junction polygons, schema); exit 1 on failure
 ```
-Hand-authored inputs (obstacle polygons for the MRT viaduct/piers, per-edge width overrides): `tools/worldgen/overlays/` (empty by design; see its README).
+Hand-authored inputs (obstacle polygons for the MRT viaduct/piers, per-edge width overrides, alley list): `tools/worldgen/overlays/` (empty by design; see its README).
 
 Options: `--tile 256` (metres), `--crs EPSG:32646` (any pyproj CRS string). The test bbox (Mirpur 10 core) is `BBOX` in `dow_pipeline.py` and `fetch.py`.
 

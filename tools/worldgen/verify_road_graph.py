@@ -19,11 +19,11 @@ chk("chunk_files_match_manifest", set(chunks) == {c["id"] for c in man["chunks"]
 CTL = set(man["control_enum"]); CLASSES = {"motorway", "arterial", "collector", "local", "service", "alley"}
 EDGE_F = ["id", "osm_way_id", "seg_pos", "dir", "from", "to", "pair_id", "class", "osm_highway", "one_way", "length_m", "centerline", "widthL", "widthR", "widthL_src", "widthR_src",
           "width_override", "nominal_lanes", "lanes_src", "speed_limit_kph", "speed_src", "surface", "osm_surface", "surface_src", "slope_pct", "footpath_l_m", "footpath_r_m", "is_alley", "alley_src",
-          "is_link", "is_roundabout", "is_bridge", "is_tunnel", "osm_layer", "clearance_m", "clearance_src", "clearance_review"]
-NODE_F = ["id", "x", "y", "z", "kind", "vehicle_degree", "control", "control_src", "polygon", "in_edge_ids", "out_edge_ids", "clip_edge"]
+          "is_link", "is_roundabout", "is_bridge", "is_tunnel", "osm_layer", "clearance_m", "clearance_src", "clearance_review", "clearance_verified"]
+NODE_F = ["id", "x", "y", "z", "kind", "vehicle_degree", "control", "control_src", "polygon", "signal_approaches", "in_edge_ids", "out_edge_ids", "clip_edge"]
 POI_F = ["osm_id", "osm_type", "type", "subtype", "edge", "edge_opposite", "s_m", "side", "offset_m", "snap_quality"]
-RES_F = ["osm_relation_id", "restriction", "from_edge", "to_edge", "via_node", "resolved"]
-CH_F = ["schema", "chunk", "owned_edge_ids", "halo_edge_ids", "owned_node_ids", "edges", "nodes", "restrictions", "pois", "obstacles"]
+RES_F = ["osm_relation_id", "restriction", "from_edge", "to_edge", "via_node", "resolved", "conflicts_with_oneway"]
+CH_F = ["schema", "schema_version", "chunk", "owned_edge_ids", "halo_edge_ids", "owned_node_ids", "edges", "nodes", "restrictions", "pois", "obstacles"]
 miss = collections.Counter(); badtype = collections.Counter()
 canon = lambda o: json.dumps(o, sort_keys=True, separators=(",", ":"))
 E = {}; Ecanon = {}; N = {}; Ncanon = {}; inconsistent = []
@@ -35,7 +35,10 @@ for cid, d in chunks.items():
             if k not in e: miss[f"edge.{k}"] += 1
         if not isinstance(e["id"], int) or isinstance(e["id"], bool): badtype["edge.id"] += 1
         if e["class"] not in CLASSES: badtype["edge.class"] += 1
-        if e["alley_src"] not in ("heuristic", "osm_tag"): badtype["edge.alley_src"] += 1
+        if e["is_alley"] and e["alley_src"] not in ("osm_tag", "osm_width", "authored"): badtype["edge.alley_src"] += 1
+        if e["is_alley"] and e["widthL_src"] == "class_default" and e["alley_src"] not in ("osm_tag", "authored"): badtype["edge.alley_from_class_default_width"] += 1
+        if e["clearance_m"] is None and e["clearance_verified"] is not None: badtype["edge.clearance_verified_without_value"] += 1
+        if e["clearance_verified"] is True and e["clearance_src"] == "osm_maxheight" and e["clearance_review"]: badtype["edge.clearance_verified_but_review"] += 1
         if "targetSpeed" in e or "target_speed" in e: badtype["edge.targetSpeed_present"] += 1
         c = canon(e)
         if e["id"] in E and Ecanon[e["id"]] != c: inconsistent.append(("edge", e["id"], cid))
@@ -56,6 +59,10 @@ for cid, d in chunks.items():
 chk("schema_fields_present", not miss, dict(miss)); chk("schema_types_and_enums_ok", not badtype, dict(badtype))
 chk("manifest_declares_drivingSide_left", man.get("drivingSide") == "left"); chk("no_police_control_from_osm", all(n["control"] != "police" for n in N.values()))
 chk("manifest_control_enum", man["control_enum"] == ["uncontrolled", "give_way", "stop", "signal", "police", "roundabout"])
+sv = man.get("schema_version"); chk("manifest_has_schema_version", isinstance(sv, str) and len(sv) > 0, sv)
+chk("every_chunk_schema_version_matches_manifest", all(d.get("schema_version")==sv and d.get("schema")==man.get("schema") for d in chunks.values()),
+    f"manifest schema={man.get('schema')} version={sv}")
+
 # --- unique ids
 dupe_in_chunk = [(cid, k) for cid, d in chunks.items() for k, v in collections.Counter(e["id"] for e in d["edges"]).items() if v > 1]
 dupe_n_in_chunk = [(cid, k) for cid, d in chunks.items() for k, v in collections.Counter(n["id"] for n in d["nodes"]).items() if v > 1]
@@ -141,14 +148,88 @@ chk("manifest_counts_match_files", mc["edges_directed"] == len(E) and mc["nodes"
 pois_u = {(p["osm_type"], p["osm_id"], p["type"]) for d in chunks.values() for p in d["pois"]}
 chk("pois_unique_snapped_equals_manifest", len(pois_u) == mc["pois"], f"{len(pois_u)} vs {mc['pois']}")
 rs_u = {r["osm_relation_id"] for d in chunks.values() for r in d["restrictions"]}
-chk("restrictions_unique_equals_manifest", len(rs_u) == mc["restrictions_resolved"], f"{len(rs_u)} vs {mc['restrictions_resolved']}")
+rs_res = {r["osm_relation_id"] for d in chunks.values() for r in d["restrictions"] if r.get("resolved")}
+rs_conf = [r for d in chunks.values() for r in d["restrictions"] if r.get("conflicts_with_oneway")]
+# unique by id
+seen_c=set(); conf_unique=[]
+for r in rs_conf:
+    if r["osm_relation_id"] in seen_c: continue
+    seen_c.add(r["osm_relation_id"]); conf_unique.append(r)
+chk("resolved_restrictions_in_chunks_match_manifest", len(rs_res) == mc.get("restrictions_resolved", 0), f"{len(rs_res)} vs {mc.get('restrictions_resolved')}")
+applied = [r for d in chunks.values() for r in d["restrictions"] if r.get("conflicts_with_oneway") and r.get("resolved")]
+chk("conflicts_with_oneway_are_not_applied", not applied, applied[:3])
+# list conflicts from restrictions_all.json (authoritative complete list) for a human check
+allp = root/"restrictions_all.json"
+all_conf=[]
+if allp.exists():
+    all_conf=[r for r in json.loads(allp.read_text())["restrictions"] if r.get("conflicts_with_oneway")]
+    chk("restrictions_all_conflicts_count_matches_manifest", len(all_conf)==mc.get("restrictions_conflicts_with_oneway", len(all_conf)), f"{len(all_conf)} vs {mc.get('restrictions_conflicts_with_oneway')}")
+else:
+    chk("restrictions_all_json_present", False, "missing restrictions_all.json")
+res["restrictions_conflicts_with_oneway"] = [dict(osm_relation_id=r["osm_relation_id"], restriction=r.get("restriction"), from_way=r.get("from_way"), to_way=r.get("to_way"), via_node=r.get("via_node"), unresolved_reason=r.get("unresolved_reason")) for r in all_conf]
+
 # --- overhead recomputed from files
 recs = sum(len(d["edges"]) for d in chunks.values()); halo = sum(len(d["halo_edge_ids"]) for d in chunks.values())
 res["halo_overhead_from_files"] = dict(chunks=len(chunks), unique_edges=len(E), edge_records=recs, halo_records=halo, duplication_factor=round(recs / len(E), 3),
                                       chunk_files_bytes=sum(pathlib.Path(f).stat().st_size for f in glob.glob(str(root/"chunk_*.json")) if not f.endswith("excerpt.json")))
 res["counts_from_files"] = dict(edges_directed=len(E), nodes=len(N), junctions_by_control=dict(collections.Counter(n["control"] for n in N.values() if n["kind"] == "junction")),
-                               nodes_by_control=dict(collections.Counter(n["control"] for n in N.values())), pois=len(pois_u), restrictions_resolved=len(rs_u))
+                               nodes_by_control=dict(collections.Counter(n["control"] for n in N.values())), pois=len(pois_u), restrictions_resolved=len(rs_res), restrictions_conflicts_with_oneway=len(conf_unique), restrictions_in_chunks=len(rs_u))
+
+# --- v1.1 signal / alley / clearance / halo-size rules
+# mid-edge (kind != junction) nodes must not themselves carry control=signal
+mid_sig = [n["id"] for n in N.values() if n["kind"] != "junction" and n["control"]=="signal"]
+chk("no_mid_edge_node_has_control_signal", not mid_sig, mid_sig[:5])
+# inferred attachments: one junction only, dist <= 25 m, approach edge heads into the junction
+ATTACH_M = 25.0
+used_signals=collections.Counter(); bad_att=[]
+for n in N.values():
+    if n["control_src"]=="inferred_from_signal_node":
+        if n["control"]!="signal": bad_att.append((n["id"], "control_not_signal"))
+        if n["kind"]!="junction": bad_att.append((n["id"], "not_a_junction"))
+        if not n.get("signal_approaches"): bad_att.append((n["id"], "no_approaches"))
+        for a in n.get("signal_approaches") or []:
+            used_signals[a["osm_node_id"]] += 1
+            if a["dist_m"] > ATTACH_M + 0.05: bad_att.append((n["id"], "dist_gt_25", a))
+            inc = a.get("incoming_edge")
+            if inc not in E or E[inc]["to"] != n["id"]: bad_att.append((n["id"], "incoming_edge_does_not_head_into_junction", a))
+            se = a.get("signal_edge")
+            if se not in E: bad_att.append((n["id"], "missing_signal_edge", a))
+chk("inferred_signal_attachments_one_junction_within_25m_inbound", not bad_att and all(v==1 for v in used_signals.values()), {"bad": bad_att[:5], "signals_used_more_than_once": [i for i,v in used_signals.items() if v>1]})
+# unattached signals are edge features (type=signal) and are not also attached
+sig_pois={(p["osm_type"], p["osm_id"]) for p in (x for d in chunks.values() for x in d["pois"]) if p["type"]=="signal"}
+overlap=set(used_signals) & {i for _,i in sig_pois}
+chk("unattached_signals_are_edge_features_not_also_attached", not overlap, list(overlap)[:5])
+all_app=collections.Counter(a["osm_node_id"] for n in N.values() for a in (n.get("signal_approaches") or []))
+chk("each_signal_node_attached_to_at_most_one_junction", all(v==1 for v in all_app.values()), {i:v for i,v in all_app.items() if v>1})
+
+# alley honesty
+bad_al=[(e["id"], e["alley_src"], e["widthL_src"], e["widthL"]+e["widthR"]) for e in E.values()
+        if e["is_alley"] and e["alley_src"] not in ("osm_tag","osm_width","authored")]
+bad_al += [(e["id"], "class_default_width") for e in E.values()
+           if e["is_alley"] and e["widthL_src"]=="class_default" and e["alley_src"] not in ("osm_tag","authored")]
+chk("alley_never_from_class_default_width_alone", not bad_al, bad_al[:5])
+# unverified clearance: odd OSM maxheight must not be marked verified
+bad_clr=[(e["id"], e["clearance_m"], e["clearance_src"], e["clearance_verified"]) for e in E.values()
+         if e["clearance_src"]=="osm_maxheight" and e["clearance_m"] is not None
+         and not (3.0 <= e["clearance_m"] <= 8.0) and e["clearance_verified"] is not False]
+chk("odd_osm_maxheight_is_clearance_verified_false", not bad_clr, bad_clr[:5])
+# halo size policy documented; warn list present; no chunk over 1 MB without a warning
+warn_ids={w["id"] for w in man.get("chunk_size_warnings") or []}
+limit=man.get("chunk_size_warn_bytes", 1_000_000)
+over=[]
+for cid in chunks:
+    fp=root/f"chunk_{cid}.json"
+    sz=fp.stat().st_size if fp.exists() else 0
+    if sz>limit: over.append((cid, sz))
+chk("chunk_size_warnings_cover_files_over_1MB", all(cid in warn_ids for cid,_ in over), {"over": over, "warned": list(warn_ids)})
+chk("halo_clip_policy_documented_as_not_implemented", man.get("halo_clip",{}).get("implemented") is False, man.get("halo_clip"))
+
 res["_summary"] = dict(checks=sum(1 for k, v in res.items() if isinstance(v, dict) and "ok" in v), failed=len(fails))
 print(json.dumps(res, indent=1)); (root/"verify_road_graph.json").write_text(json.dumps(res, indent=1))
 for f in fails: print("FAIL", f)
+conf = res.get("restrictions_conflicts_with_oneway") or []
+if conf:
+    print("RESTRICTIONS CONFLICTING WITH ONEWAY (data only, not applied, for human check):")
+    for r in conf:
+        print(" ", json.dumps(r, ensure_ascii=False))
 print("ALL CHECKS PASSED" if not fails else f"{len(fails)} CHECK(S) FAILED"); sys.exit(1 if fails else 0)

@@ -18,13 +18,15 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import dow_pipeline as P
 
 ROOT = P.ROOT
-SCHEMA = "dow-road-graph/1"
+SCHEMA = "dow-road-graph/1.1"; SCHEMA_VERSION = "1.1"
 OVERLAY_DIR = pathlib.Path(__file__).resolve().parent/"overlays"
 CONTROL_ENUM = ["uncontrolled", "give_way", "stop", "signal", "police", "roundabout"]   # 'police' = hand-authored overlay only, never emitted from OSM
 CHUNK_M, HALO_M = 256.0, 48.0
 SNAP_MAX_M = 25.0            # POI -> edge snap radius
-ALLEY_MAX_WIDTH_M = 4.5      # heuristic: local/service edge whose usable width <= this is flagged alley (alley_src="heuristic"); service=alley is an OSM tag
-CLEARANCE_REVIEW_BAND_M = (3.0, 8.0)   # OSM maxheight outside this band is flagged for review (not dropped)
+ALLEY_MAX_WIDTH_M = 4.5      # tagged OSM width at or below this, or service=alley, or authored overlay — never class-default widths
+CLEARANCE_REVIEW_BAND_M = (3.0, 8.0)   # OSM maxheight outside this band is clearance_verified=false (do not use for blocking)
+SIGNAL_ATTACH_M = 25.0       # attach an approach signal to the downstream junction only if it is within this distance on an inbound edge
+CHUNK_WARN_BYTES = 1_000_000 # warn when a chunk file exceeds ~1 MB; clipped-halo policy is documented, not implemented in v1.1
 CLASS_OF = {"motorway": "motorway", "trunk": "arterial", "primary": "arterial", "secondary": "collector", "tertiary": "collector",
             "unclassified": "local", "residential": "local", "living_street": "local", "service": "service", "road": "local"}
 SURFACE_OF = {"asphalt": "asphalt_good", "paved": "asphalt_good", "concrete": "concrete", "concrete:plates": "concrete", "concrete:lanes": "concrete",
@@ -89,8 +91,8 @@ def load_edge_overrides(path):
         res[(o["osm_way_id"], o.get("dir"))] = dict(widthL=r2(o["widthL_m"]), widthR=r2(o["widthR_m"]), source=o["source"], verified=bool(o.get("verified", False)))
     return res, dict(path=str(p), present=True, entries=len(res))
 
-def mk_edges(vedges, ways, nodes, proj, dem, crs, alley_max, overrides=None):
-    overrides = overrides or {}
+def mk_edges(vedges, ways, nodes, proj, dem, crs, alley_max, overrides=None, alley_ov=None):
+    overrides = overrides or {}; alley_ov = alley_ov or {}
     inv = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
     out = []; stats = collections.Counter(); spacing = []
     for e in vedges:
@@ -111,9 +113,14 @@ def mk_edges(vedges, ways, nodes, proj, dem, crs, alley_max, overrides=None):
         svc = t.get("service"); is_alley_tag = (hw == "service" and svc == "alley")
         if is_alley_tag: cls = "alley"
         else: cls = CLASS_OF.get(base, "local")
-        local_like = cls in ("local", "service", "alley")
-        is_alley = bool(is_alley_tag or (local_like and W <= alley_max)); alley_src = "osm_tag" if is_alley_tag else "heuristic"
+        tagged_w = (e["width_src"] == "osm")
+        is_alley, alley_src = False, None
+        if is_alley_tag:
+            is_alley, alley_src = True, "osm_tag"
+        elif tagged_w and W <= alley_max:
+            is_alley, alley_src = True, "osm_width"
         mh = P.num(t.get("maxheight")); clr = r2(mh) if mh is not None else None
+        clr_ok = bool(clr is not None and CLEARANCE_REVIEW_BAND_M[0] <= clr <= CLEARANCE_REVIEW_BAND_M[1])
         sw = t.get("sidewalk"); swd = d[4]
         def foot(side_set): return (r2(swd) if (sw in side_set and swd > 0) else 0.0) if sw is not None else None
         fl, fr = foot(SIDEWALK_L), foot(SIDEWALK_R)           # relative to OSM way direction
@@ -139,7 +146,8 @@ def mk_edges(vedges, ways, nodes, proj, dem, crs, alley_max, overrides=None):
                        is_alley=is_alley, alley_src=alley_src, is_link=hw.endswith("_link"), is_roundabout=bool(e["roundabout"]),
                        is_bridge=bool(e["bridge"]), is_tunnel=bool(e["tunnel"]), osm_layer=int(e["layer"]),
                        clearance_m=clr, clearance_src="osm_maxheight" if clr is not None else "none",
-                       clearance_review=bool(clr is not None and not (CLEARANCE_REVIEW_BAND_M[0] <= clr <= CLEARANCE_REVIEW_BAND_M[1])),
+                       clearance_review=bool(clr is not None and not clr_ok),
+                       clearance_verified=(True if clr_ok else False) if clr is not None else None,
                        lane_markings=t.get("lane_markings", "unknown"), osm_access=acc, name=e["name"], _geom=e["geom"], _mid=None)
             rec["class"] = rec.pop("class_")
             ov = overrides.get((e["way_id"], dd)) or overrides.get((e["way_id"], None))
@@ -147,6 +155,9 @@ def mk_edges(vedges, ways, nodes, proj, dem, crs, alley_max, overrides=None):
                 f = dict(ov)
                 if flip_ov(dd): f["widthL"], f["widthR"] = ov["widthR"], ov["widthL"]   # authored relative to OSM way direction -> travel direction
                 rec["width_override"] = f
+            if alley_ov.get((e["way_id"], dd)) or alley_ov.get((e["way_id"], None)):
+                src = alley_ov.get((e["way_id"], dd)) or alley_ov.get((e["way_id"], None))
+                rec["is_alley"] = True; rec["alley_src"] = "authored"; rec["_alley_overlay"] = src
             out.append(rec)
         stats[f"class:{cls}"] += 1
     byid = {r["id"]: r for r in out}
@@ -183,18 +194,19 @@ def mk_nodes(base_edges, gnodes, nodes, ext_nodes_tags, dem_ok):
     for n, lst in inc.items():
         g = gnodes[n]; tg = ext_nodes_tags.get(n, {}) ; hwt = tg.get("highway")
         rb = any(e["roundabout"] for e, _ in lst)
+        vd = len(lst); kind = "dead_end" if vd == 1 else "through" if vd == 2 else "junction"
         if rb: ctl, src = "roundabout", "osm_junction_roundabout"
-        elif hwt == "traffic_signals": ctl, src = "signal", "osm_highway_traffic_signals"
+        elif hwt == "traffic_signals" and kind == "junction": ctl, src = "signal", "osm_highway_traffic_signals"
         elif hwt == "stop": ctl, src = "stop", "osm_highway_stop"
         elif hwt == "give_way": ctl, src = "give_way", "osm_highway_give_way"
         else: ctl, src = "uncontrolled", "default"
-        vd = len(lst); kind = "dead_end" if vd == 1 else "through" if vd == 2 else "junction"
         poly = None
         if vd >= 3 or (vd == 2 and ctl != "uncontrolled"):
             poly = junction_polygon((g["x"], g["y"]), lst, lambda e: float(e["width"]))
         out[n] = dict(id=n, x=r2(g["x"]), y=r2(g["y"]), z=float(g["z"]), kind=kind, vehicle_degree=vd, control=ctl, control_src=src,
-                      signal_manned=(tg.get("traffic_signals") == "manned"), control_direction=tg.get("direction") if hwt in ("stop", "give_way") else None,
-                      clip_edge=bool(g["clip_edge"]), polygon=poly, polygon_src="convex_hull_v1" if poly else None, in_edge_ids=[], out_edge_ids=[])
+                      signal_manned=(kind == "junction" and tg.get("traffic_signals") == "manned"), control_direction=tg.get("direction") if hwt in ("stop", "give_way") else None,
+                      clip_edge=bool(g["clip_edge"]), polygon=poly, polygon_src="convex_hull_v1" if poly else None,
+                      signal_approaches=[], in_edge_ids=[], out_edge_ids=[])
     return out
 
 # ----------------------------------------------------------------------------- POIs (snapped as edge, s, side)
@@ -267,7 +279,7 @@ def mk_restrictions(rels, dedges, nodes, clip_nodes):
         via = [m for m in mem if m["role"] == "via"]
         rec = dict(osm_relation_id=rel["id"], type=t.get("type"), restriction=val, except_=t.get("except"), conditional=any(":conditional" in k or k == "day_on" or k == "hour_on" for k in t),
                    from_way=fr[0]["ref"] if fr else None, to_way=to[0]["ref"] if to else None, via=[dict(type=m["type"], ref=m["ref"]) for m in via],
-                   from_edge=None, to_edge=None, via_node=None, resolved=False, unresolved_reason=None)
+                   from_edge=None, to_edge=None, via_node=None, resolved=False, unresolved_reason=None, conflicts_with_oneway=False)
         rec["except"] = rec.pop("except_")
         why = None
         if not fr or not to or not val: why = "malformed_members_or_value"
@@ -276,9 +288,16 @@ def mk_restrictions(rels, dedges, nodes, clip_nodes):
         else:
             vn = via[0]["ref"]; rec["via_node"] = vn
             fe = ends_at.get((fr[0]["ref"], vn), []); te = starts_at.get((to[0]["ref"], vn), [])
-            if vn not in clip_nodes: why = "via_node_not_in_exported_graph"
-            elif not fe: why = "from_way_has_no_directed_edge_ending_at_via"
-            elif not te: why = "to_way_has_no_directed_edge_starting_at_via"
+            # A restriction "conflicts with oneway" when the from-way has no directed edge ending at via,
+            # or the to-way has no directed edge starting there (typically a oneway flowing the wrong way).
+            # Keep as data only: never invert, never mark resolved, never invent from_edge/to_edge.
+            if not fe or not te:
+                rec["conflicts_with_oneway"] = True
+                if vn not in clip_nodes: why = "via_node_not_in_exported_graph"
+                elif not fe and not te: why = "from_and_to_conflict_with_oneway"
+                elif not fe: why = "from_way_has_no_directed_edge_ending_at_via"
+                else: why = "to_way_has_no_directed_edge_starting_at_via"
+            elif vn not in clip_nodes: why = "via_node_not_in_exported_graph"
             else:
                 if len(fe) > 1 or len(te) > 1: why = "ambiguous_multiple_edges"     # e.g. loop; keep first, flag
                 rec["from_edge"], rec["to_edge"] = fe[0], te[0]
@@ -287,6 +306,106 @@ def mk_restrictions(rels, dedges, nodes, clip_nodes):
         out.append(rec)
         if why: unresolved[why] += 1
     return out, dict(seen), dict(unresolved)
+
+
+def load_alley_overlay(path):
+    """Hand-authored alley list: {version:1, edges:[{osm_way_id, dir:null|0|1, source, verified}]}. Missing file = none. Positive list only."""
+    p = pathlib.Path(path)
+    if not p.exists(): return {}, dict(path=str(p), present=False)
+    d = json.loads(p.read_text())
+    assert d.get("version") == 1 and isinstance(d.get("edges"), list), "alley_edges: version 1 + edges[] required"
+    res = {}
+    for o in d["edges"]:
+        if o.get("illustrative_only"): continue
+        assert "osm_way_id" in o and "source" in o, "alley_edges entry needs osm_way_id and source"
+        res[(o["osm_way_id"], o.get("dir"))] = dict(source=o["source"], verified=bool(o.get("verified", False)))
+    return res, dict(path=str(p), present=True, entries=len(res))
+
+def is_pedestrian_signal(tags):
+    ts = tags.get("traffic_signals")
+    if ts in ("crossing", "pedestrian", "blinker"): return True
+    if tags.get("highway") == "crossing" and tags.get("crossing") in ("traffic_signals", "signals"): return True
+    return False
+
+def walk_to_junction(start, edge, nodes_out, edge_by_id, max_d):
+    """Follow directed edges from `start` along `edge`, through degree-2 through-nodes, up to max_d metres.
+    Returns a hit dict if a junction (deg>=3 or control=roundabout) is reached within max_d, else None."""
+    dist, e, cur, seen = 0.0, edge, start, set()
+    first = edge["id"]
+    while e and e["id"] not in seen:
+        seen.add(e["id"]); dist += e["length_m"]; nxt = e["to"]; n = nodes_out[nxt]
+        if n["kind"] == "junction" or n["control"] == "roundabout" or n["vehicle_degree"] >= 3:
+            return dict(junction=nxt, dist_m=r2(dist), incoming_edge=e["id"], first_edge=first) if dist <= max_d + 1e-6 else None
+        if dist > max_d + 1e-6: return None
+        outs = [edge_by_id[i] for i in n["out_edge_ids"] if i != e.get("pair_id") and edge_by_id[i]["to"] != cur]
+        if len(outs) != 1: return None
+        cur, e = nxt, outs[0]
+    return None
+
+def attach_approach_signals(nodes_out, dedges, tagmap, max_d=SIGNAL_ATTACH_M):
+    """Attach a mid-edge traffic_signals node to at most one downstream junction within max_d m on an inbound path.
+    Unattached signals (beyond max_d, mid-block both ends, pedestrian, or downstream is roundabout/police) become
+    edge features (type=signal, edge, s) and do not change junction control. Mid-edge signal nodes themselves
+    never keep control=signal."""
+    edge_by_id = {r["id"]: r for r in dedges}
+    attached, features, rows = [], [], []
+    for sid, tags in tagmap.items():
+        if tags.get("highway") != "traffic_signals" or sid not in nodes_out: continue
+        sn = nodes_out[sid]
+        # a signal already ON a junction node keeps osm_highway_traffic_signals; do not also attach it elsewhere
+        if sn["kind"] == "junction":
+            rows.append(dict(osm_node_id=sid, outcome="on_junction_node", junction=sid, dist_m=0.0, manned=tags.get("traffic_signals")=="manned")); continue
+        cands, seen_j = [], set()
+        for eid in sn["out_edge_ids"]:
+            hit = walk_to_junction(sid, edge_by_id[eid], nodes_out, edge_by_id, max_d)
+            if hit and hit["junction"] not in seen_j:
+                seen_j.add(hit["junction"]); cands.append(hit)
+        ped = is_pedestrian_signal(tags)
+        reason = None
+        if ped: reason = "pedestrian_or_crossing_signal"
+        elif len(cands) >= 2: reason = "mid_block_both_ends"
+        elif len(cands) == 0: reason = "beyond_25m_or_no_downstream_junction"
+        elif nodes_out[cands[0]["junction"]]["control"] in ("roundabout", "police"):
+            reason = "downstream_control_preserved_" + nodes_out[cands[0]["junction"]]["control"]
+        def feat(reason, edge=None):
+            e = edge or (edge_by_id[sn["out_edge_ids"][0]] if sn["out_edge_ids"] else (edge_by_id[sn["in_edge_ids"][0]] if sn["in_edge_ids"] else None))
+            s_m = 0.0 if (e and e["from"] == sid) else (e["length_m"] if e else 0.0)
+            return dict(osm_id=sid, osm_type="node", type="signal", subtype=tags.get("traffic_signals") or "traffic_signals",
+                        name=tags.get("name:en") or tags.get("name"), edge=e["id"] if e else None, edge_opposite=(e["pair_id"] if e else None),
+                        s_m=r2(s_m), side="center", offset_m=0.0, snap_quality="ok", x=sn["x"], y=sn["y"],
+                        not_attached_reason=reason, signal_manned=tags.get("traffic_signals")=="manned",
+                        tags={k: tags[k] for k in ("traffic_signals", "crossing", "crossing:island", "direction") if k in tags})
+        if reason:
+            e0 = edge_by_id[cands[0]["first_edge"]] if (reason.startswith("downstream") or reason == "mid_block_both_ends") and cands else None
+            if reason.startswith("downstream_control_preserved_") and cands:
+                c = cands[0]; j = nodes_out[c["junction"]]
+                if tags.get("traffic_signals") == "manned": j["signal_manned"] = True
+                j["signal_approaches"].append(dict(osm_node_id=sid, signal_edge=c["first_edge"], signal_s_m=0.0 if edge_by_id[c["first_edge"]]["from"]==sid else None,
+                                                   incoming_edge=c["incoming_edge"], dist_m=c["dist_m"], manned=tags.get("traffic_signals")=="manned",
+                                                   control_preserved=j["control"]))
+            features.append(feat(reason, e0)); rows.append(dict(osm_node_id=sid, outcome="edge_feature", reason=reason, candidates=[{k: c[k] for k in ("junction","dist_m")} for c in cands], manned=tags.get("traffic_signals")=="manned"))
+        else:
+            c = cands[0]; j = nodes_out[c["junction"]]
+            j["control"] = "signal"; j["control_src"] = "inferred_from_signal_node"
+            if tags.get("traffic_signals") == "manned": j["signal_manned"] = True
+            j["signal_approaches"].append(dict(osm_node_id=sid, signal_edge=c["first_edge"], signal_s_m=0.0 if edge_by_id[c["first_edge"]]["from"]==sid else None,
+                                               incoming_edge=c["incoming_edge"], dist_m=c["dist_m"], manned=tags.get("traffic_signals")=="manned"))
+            attached.append(sid); rows.append(dict(osm_node_id=sid, outcome="attached", junction=c["junction"], dist_m=c["dist_m"], incoming_edge=c["incoming_edge"], manned=tags.get("traffic_signals")=="manned"))
+    return attached, features, rows
+
+def apply_obstacle_clearance(dedges, obstacles):
+    """If a sourced overlay obstacle has a numeric clearance_m and its polygon intersects an edge, it overrides OSM maxheight."""
+    if not obstacles: return 0
+    with_c = [o for o in obstacles if o.get("clearance_m") is not None]
+    if not with_c: return 0
+    tree = STRtree([r["_geom"] for r in dedges]); n = 0
+    for o in with_c:
+        for i in tree.query(o["_poly"], predicate="intersects"):
+            e = dedges[int(i)]
+            e["clearance_m"] = r2(o["clearance_m"]); e["clearance_src"] = "obstacle_overlay"
+            e["clearance_verified"] = bool(o.get("verified")); e["clearance_review"] = not e["clearance_verified"]
+            e["clearance_overlay_id"] = o["id"]; n += 1
+    return n
 
 # ----------------------------------------------------------------------------- overlay (hand-authored obstacles; never invented)
 def load_overlay(path, proj):
@@ -349,15 +468,18 @@ def build_chunks(dedges, nodes_out, pois, restr, obstacles, C, H):
             for j in jset:
                 n = nodes_out[j]; eset.update(n["in_edge_ids"]); eset.update(n["out_edge_ids"])
             for rr in restr:
-                if rr["resolved"] and rr["via_node"] in jset or (rr["resolved"] and (rr["from_edge"] in eset and rr["to_edge"] in eset)):
+                if rr["resolved"] and (rr["via_node"] in jset or (rr["from_edge"] in eset and rr["to_edge"] in eset)):
                     eset.add(rr["from_edge"]); eset.add(rr["to_edge"]); jset.add(rr["via_node"])
+                elif rr.get("conflicts_with_oneway") and rr.get("via_node") in jset:
+                    pass  # data only: do not pull extra edges in; the via node is already here
             for i in list(eset):
                 jset.add(edge_by_id[i]["from"]); jset.add(edge_by_id[i]["to"])
             if n0 == (len(eset), len(jset)): break
         chunks[(ix, iy)] = dict(bounds=b.bounds, halo_bounds=hb.bounds, owned=owned, halo=eset - owned, edges=eset, nodes=jset,
                                 owned_nodes={j for j in jset if (int(math.floor(nodes_out[j]["x"] / C)), int(math.floor(nodes_out[j]["y"] / C))) == (ix, iy)},
                                 pois=[pois[i] for i in pset if pois[i]["edge"] in eset],
-                                restr=[rr for rr in restr if rr["resolved"] and rr["from_edge"] in eset and rr["to_edge"] in eset and rr["via_node"] in jset],
+                                restr=[rr for rr in restr if (rr["resolved"] and rr["from_edge"] in eset and rr["to_edge"] in eset and rr["via_node"] in jset)
+                                       or (rr.get("conflicts_with_oneway") and rr.get("via_node") in jset)],
                                 obstacles=[o for o in obstacles if hb.intersects(o["_poly"])])
     return chunks
 
@@ -379,7 +501,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunk", type=float, default=CHUNK_M); ap.add_argument("--halo", type=float, default=HALO_M)
     ap.add_argument("--osm", default=str(ROOT/"out/cache/raw_overpass_v2.json")); ap.add_argument("--crs", default="EPSG:32646")
-    ap.add_argument("--out-dir", default=str(ROOT/"out/road_graph")); ap.add_argument("--overlay", default=str(OVERLAY_DIR/"obstacle_overlay.json")); ap.add_argument("--edge-overrides", default=str(OVERLAY_DIR/"edge_overrides.json"))
+    ap.add_argument("--out-dir", default=str(ROOT/"out/road_graph")); ap.add_argument("--overlay", default=str(OVERLAY_DIR/"obstacle_overlay.json")); ap.add_argument("--edge-overrides", default=str(OVERLAY_DIR/"edge_overrides.json")); ap.add_argument("--alley-edges", default=str(OVERLAY_DIR/"alley_edges.json"))
     ap.add_argument("--alley-max-width", type=float, default=ALLEY_MAX_WIDTH_M); ap.add_argument("--snap-max", type=float, default=SNAP_MAX_M)
     a = ap.parse_args(); T0 = time.time(); out = pathlib.Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("chunk_*.json"): f.unlink()
@@ -395,14 +517,18 @@ def main():
     veh = [e for e in edges if e["mode"] == "vehicle"]
     assign_positions(veh, ways)
     ovr, ovr_info = load_edge_overrides(a.edge_overrides)
-    dedges, estats, spacing = mk_edges(veh, ways, nodes, proj, dem, a.crs, a.alley_max_width, ovr)
+    alley_ov, alley_info = load_alley_overlay(a.alley_edges)
+    dedges, estats, spacing = mk_edges(veh, ways, nodes, proj, dem, a.crs, a.alley_max_width, ovr, alley_ov)
     tagmap = {i: (n.get("tags") or {}) for i, n in nodes.items() if n.get("tags")}
     nodes_out = mk_nodes(veh, gnodes, nodes, tagmap, bool(dem and dem.ok))
     for r in dedges:
         nodes_out[r["from"]]["out_edge_ids"].append(r["id"]); nodes_out[r["to"]]["in_edge_ids"].append(r["id"])
+    attached, sig_feats, sig_rows = attach_approach_signals(nodes_out, dedges, tagmap)
     pois, unsnapped = mk_pois(proj, veh, dedges, nodes, ways, a.snap_max)
+    pois = list(pois) + sig_feats
     restr, rseen, runres = mk_restrictions(rels, dedges, nodes, set(nodes_out))
     obstacles, ov_info = load_overlay(a.overlay, proj)
+    n_clr_ov = apply_obstacle_clearance(dedges, obstacles)
     chunks = build_chunks(dedges, nodes_out, pois, restr, obstacles, a.chunk, a.halo)
     # ---- write
     sizes = {}; rec_bytes = lambda x: len(json.dumps(x, separators=(",", ":")))
@@ -410,7 +536,7 @@ def main():
     manifest_chunks = []; total_edge_records = 0; halo_edge_records = 0; bytes_edges_written = 0
     for (ix, iy), c in sorted(chunks.items()):
         cid = tid(ix, iy)
-        doc = dict(schema=SCHEMA, chunk=dict(id=cid, ix=ix, iy=iy, size_m=a.chunk, bounds=[r2(v) for v in c["bounds"]], halo_m=a.halo, halo_bounds=[r2(v) for v in c["halo_bounds"]]),
+        doc = dict(schema=SCHEMA, schema_version=SCHEMA_VERSION, chunk=dict(id=cid, ix=ix, iy=iy, size_m=a.chunk, bounds=[r2(v) for v in c["bounds"]], halo_m=a.halo, halo_bounds=[r2(v) for v in c["halo_bounds"]]),
                    owned_edge_ids=sorted(c["owned"]), halo_edge_ids=sorted(c["halo"]), owned_node_ids=sorted(c["owned_nodes"]),
                    edges=[public(r) for r in sorted((r for r in dedges if r["id"] in c["edges"]), key=lambda r: r["id"])],
                    nodes=[nodes_out[j] for j in sorted(c["nodes"])], restrictions=c["restr"], pois=c["pois"],
@@ -419,7 +545,7 @@ def main():
         total_edge_records += len(c["edges"]); halo_edge_records += len(c["halo"]); bytes_edges_written += sum(edge_bytes[i] for i in c["edges"])
         manifest_chunks.append(dict(id=cid, file=fn.name, bytes=sizes[cid], owned_edges=len(c["owned"]), halo_edges=len(c["halo"]), nodes=len(c["nodes"]), owned_nodes=len(c["owned_nodes"]),
                                     pois=len(c["pois"]), restrictions=len(c["restr"]), obstacles=len(c["obstacles"])))
-    (out/"restrictions_all.json").write_text(json.dumps(dict(schema=SCHEMA, note="every OSM restriction relation in the cache; chunk files carry only the resolved ones", restrictions=restr), indent=1))
+    (out/"restrictions_all.json").write_text(json.dumps(dict(schema=SCHEMA, schema_version=SCHEMA_VERSION, note="every OSM restriction relation in the cache, including unresolved and conflicts_with_oneway (data only, never applied or inverted). Chunk files also carry conflicts whose via node is in the chunk.", restrictions=restr), indent=1))
     (out/"overlay_obstacles.json").write_text(json.dumps(dict(version=1, obstacles=[{k: v for k, v in o.items() if k != "_poly"} for o in obstacles], info=ov_info), indent=1))
     uniq = len(dedges); bytes_unique = sum(edge_bytes.values()); sizes_tot = sum(sizes.values())
     ctl_counts = collections.Counter(n["control"] for n in nodes_out.values())
@@ -439,34 +565,50 @@ def main():
     if fl.exists():
         j = json.loads(fl.read_text()); fetch_log = dict(result=j.get("result", "OK"), attempts=len(j["attempts"]), failed_attempts=[x for x in j["attempts"] if not x.get("valid")])
     rb = lht_roundabout_check(ways, nodes, proj)
+    oversize = [c for c in manifest_chunks if c["bytes"] > CHUNK_WARN_BYTES]
+    chunk_size_warnings = [dict(id=c["id"], file=c["file"], bytes=c["bytes"], limit_bytes=CHUNK_WARN_BYTES,
+                                warning="chunk file exceeds ~1 MB; v1.1 still writes full unclipped halo geometry. The agreed policy (full geometry for the 48 m nearest the chunk, then halo edges beyond the first junction as clipped geometry with ids only) is documented and not implemented.") for c in oversize]
+    for w in chunk_size_warnings: print("WARNING", w["file"], w["bytes"], "bytes exceeds", CHUNK_WARN_BYTES)
+    halo_clip = dict(implemented=False, trigger="chunk file > ~1 MB",
+                     policy="If implemented: keep full unclipped geometry for every edge that intersects the chunk box or the 48 m halo nearest the chunk; edges that are only present because they lie beyond the first junction past that 48 m halo may be emitted as clipped geometry plus stable ids. Not done in v1.1 — every halo edge is still the full record.")
     stats = dict(
         edges_directed=len(dedges), edges_undirected=len(veh), edges_two_way_pairs=sum(1 for r in dedges if r["pair_id"] and r["dir"] == min(r["dir"], 1 - r["dir"]) and r["dir"] == 0) if False else sum(1 for r in dedges if r["pair_id"]) // 2,
         edges_one_way=sum(1 for r in dedges if r["one_way"]), edges_by_class=dict(collections.Counter(r["class"] for r in dedges)),
         edges_alley=sum(1 for r in dedges if r["is_alley"]), alley_by_src=dict(collections.Counter(r["alley_src"] for r in dedges if r["is_alley"])),
-        alley_if_width_le_6m_for_reference=sum(1 for r in dedges if r["class"] in ("local", "service", "alley") and r["widthL"] + r["widthR"] <= 6.0),
-        width_src=dict(collections.Counter(r["widthL_src"] for r in dedges)), edges_with_clearance=sum(1 for r in dedges if r["clearance_m"] is not None),
-        edges_clearance_review=sum(1 for r in dedges if r["clearance_review"]), edges_slope_gt8pct=sum(1 for r in dedges if abs(r["slope_pct"]) > 8),
+        alley_overlay=alley_info, width_src=dict(collections.Counter(r["widthL_src"] for r in dedges)),
+        edges_with_clearance=sum(1 for r in dedges if r["clearance_m"] is not None),
+        edges_clearance_verified=sum(1 for r in dedges if r["clearance_verified"] is True),
+        edges_clearance_unverified=sum(1 for r in dedges if r["clearance_verified"] is False),
+        edges_clearance_overlay=n_clr_ov, edges_slope_gt8pct=sum(1 for r in dedges if abs(r["slope_pct"]) > 8),
         centerline_vertex_spacing_m=dict(max=r2(max(spacing)), median=r2(float(np.median(spacing))), pct_segments_gt_5m=round(100 * sum(1 for s_ in spacing if s_ > 5) / len(spacing), 1)),
         nodes=len(nodes_out), nodes_by_kind=dict(kind_counts), nodes_by_control=dict(ctl_counts), junctions_by_control=dict(ctl_junc), junction_polygons=sum(1 for n in nodes_out.values() if n["polygon"]),
         police_nodes=ctl_counts.get("police", 0), signals_manned=sum(1 for n in nodes_out.values() if n["signal_manned"]),
-        osm_feature_counts_in_v2_cache=raw_counts, restrictions=dict(by_type=rseen, total=len(restr), resolved=sum(1 for r in restr if r["resolved"]), unresolved=runres),
+        signals=dict(osm_nodes=sum(1 for t in tagmap.values() if t.get("highway")=="traffic_signals"),
+                     attached=len(attached), edge_features=len(sig_feats),
+                     attached_junctions=sorted({n["id"] for n in nodes_out.values() if n["control_src"]=="inferred_from_signal_node"}),
+                     rows=sig_rows),
+        osm_feature_counts_in_v2_cache=raw_counts,
+        restrictions=dict(by_type=rseen, total=len(restr), resolved=sum(1 for r in restr if r["resolved"]),
+                          conflicts_with_oneway=sum(1 for r in restr if r.get("conflicts_with_oneway")),
+                          conflicts=[dict(osm_relation_id=r["osm_relation_id"], restriction=r["restriction"], from_way=r["from_way"], to_way=r["to_way"], via_node=r["via_node"], unresolved_reason=r["unresolved_reason"]) for r in restr if r.get("conflicts_with_oneway")],
+                          unresolved=runres),
         pois=dict(snapped=len(pois), by_type=dict(poi_counts), snap_quality=dict(poi_q), unsnapped_by_type=unsnapped),
         obstacles=ov_info, edge_overrides=dict(ovr_info, applied_directed_edges=sum(1 for r in dedges if r["width_override"])), chunks=len(chunks),
         halo=dict(halo_m=a.halo, chunk_m=a.chunk, unique_edges=uniq, edge_records_written=total_edge_records, halo_edge_records=halo_edge_records,
                   record_duplication_factor=round(total_edge_records / uniq, 3), halo_share_of_records_pct=round(100 * halo_edge_records / total_edge_records, 1),
                   edge_json_bytes_unique=bytes_unique, edge_json_bytes_written=bytes_edges_written, edge_bytes_overhead_pct=round(100 * (bytes_edges_written / bytes_unique - 1), 1),
-                  chunk_files_bytes=sizes_tot),
+                  chunk_files_bytes=sizes_tot, chunk_size_warnings=chunk_size_warnings, halo_clip_implemented=False),
         roundabout_travel_vs_lht=rb, runtime_s=round(time.time() - T0, 2),
         pipeline_graph_crosscheck_v1_stats=dict(note="build_graph run on the v2 cache with stop/give_way splits", all_edges=len(edges), graph_nodes=len(gnodes)))
-    manifest = dict(schema=SCHEMA, drivingSide="left", crs=a.crs, origin_xy=list(proj.origin), origin_lonlat=list(proj.origin_lonlat), axes="x=east,y=north,z=up, metres (local = projected - origin)",
+    manifest = dict(schema=SCHEMA, schema_version=SCHEMA_VERSION, drivingSide="left", crs=a.crs, origin_xy=list(proj.origin), origin_lonlat=list(proj.origin_lonlat), axes="x=east,y=north,z=up, metres (local = projected - origin)",
                     chunk_size_m=a.chunk, chunk_indexing="ix=floor(x/size), iy=floor(y/size); id=f'{ix:+d}_{iy:+d}'; chunk owns edges by midpoint, nodes by position",
-                    halo_m=a.halo, halo_rule="chunk file contains every directed edge intersecting the chunk box buffered by halo_m (whole edges, never clipped, same id in every chunk), plus every junction whose polygon intersects that box (with all incident edges), plus those nodes' neighbours referenced by from/to",
+                    halo_m=a.halo, halo_rule="chunk file contains every directed edge intersecting the chunk box buffered by halo_m (whole edges, never clipped, same id in every chunk), plus every junction whose polygon intersects that box (with all incident edges), plus those nodes' neighbours referenced by from/to", halo_clip=halo_clip, chunk_size_warn_bytes=CHUNK_WARN_BYTES, chunk_size_warnings=chunk_size_warnings,
                     id_packing=dict(edge="(osm_way_id<<20)|(seg_pos<<1)|dir", seg_pos="0-based index of the lower-index end node of the segment in the ORIGINAL OSM way node list (<2^19)", dir="0 along OSM node order, 1 against", junction="OSM node id", json_safe="edge ids < 2^53 while osm_way_id < 2^33"),
                     control_enum=CONTROL_ENUM, control_enum_note="police is never produced from OSM; it comes only from a hand-authored overlay (not implemented in v1 data)",
                     width_semantics="widthL/widthR = usable carriageway width (kerb to kerb) to the left/right of the centreline in the directed edge's travel direction; constant per edge; *_src says where it came from; width_override is null unless hand-authored",
-                    alley=dict(rule=f"class in (local,service,alley) and total width <= {a.alley_max_width} m, or service=alley tag", alley_src_values=["heuristic", "osm_tag"]),
+                    alley=dict(rule=f"is_alley only from service=alley (alley_src=osm_tag), authored overlay list (authored), or a TAGGED OSM width <= {a.alley_max_width} m (osm_width). Never from class-default widths.", alley_src_values=["osm_tag", "osm_width", "authored"]),
                     targetSpeed="omitted by agreement", osm=dict(snapshot=d.get("osm3s", {}).get("timestamp_osm_base"), cache=str(pathlib.Path(a.osm).name), fetch=fetch_log),
-                    attribution="Contains data from OpenStreetMap contributors, ODbL 1.0", counts=dict(edges_directed=len(dedges), nodes=len(nodes_out), pois=len(pois), restrictions_resolved=sum(1 for r in restr if r["resolved"]), restrictions_total=len(restr), chunks=len(chunks)),
+                    attribution="Contains data from OpenStreetMap contributors, ODbL 1.0", counts=dict(edges_directed=len(dedges), nodes=len(nodes_out), pois=len(pois), restrictions_resolved=sum(1 for r in restr if r["resolved"]), restrictions_conflicts_with_oneway=sum(1 for r in restr if r.get("conflicts_with_oneway")), restrictions_total=len(restr), signals_attached=len(attached), signals_edge_features=len(sig_feats), chunks=len(chunks)),
                     chunks=manifest_chunks, stats_file="road_graph_stats.json")
     (out/"graph_manifest.json").write_text(json.dumps(manifest, indent=1)); (out/"road_graph_stats.json").write_text(json.dumps(stats, indent=1, default=str))
     # an excerpt of one real chunk for the docs
