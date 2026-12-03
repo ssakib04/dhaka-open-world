@@ -2,122 +2,152 @@
 
 ADR log. Status values: **Proposed** (not binding), **Accepted** (binding), **Superseded**.
 Owner of this file: Chief Architect. Any agent may propose an ADR via PR; only the Architect accepts.
-Draft dated 2026-12-04. Evidence was read from official pages on that date (URLs in each ADR).
+Rev 2 — 2026-12-04 (supersedes rev 1, which assumed a Windows 11 + 8 GB-VRAM GPU PC). Evidence was read from official pages on that date (URLs in each ADR); anything not read from an official page is marked **[unverified]** or **[third-party]**.
 
 ## Facts vs assumptions (read first)
 
 | Item | Status |
 |---|---|
-| Repo `ssakib04/dhaka-open-world` was **empty** when inspected (no commits, no main, no docs) | FACT (cloned 2026-12-04) |
+| Repo `ssakib04/dhaka-open-world` was empty when first inspected; docs now live on `feature/architecture` (PR #2) | FACT |
 | Game: original, geographically accurate open-world Dhaka; GTA-VI-class *quality reference* (not copied); first area Mirpur 10/11, Pallabi, Agargaon | FACT (CTO brief) |
-| Team = AI agents committing via git (Gameplay, WorldGen, QA/Perf, Vehicle/Traffic, NPC, EnvArt, Geo Researcher, Story/Mission, Audio) | FACT (CTO brief) |
-| Dev hardware | **UNKNOWN — OPEN QUESTION.** ASSUMPTION A1: Windows 11 PC, 6–8 core CPU, **16–32 GB RAM**, mid-range GPU (RTX 3060/4060 or RX 6600 XT class, 8 GB VRAM), NVMe SSD |
-| CI hardware | **UNKNOWN.** ASSUMPTION A2: at least one Windows runner (self-hosted, ideally with a GPU) plus cheap Linux runners for engine-agnostic code |
-| Milestone 2 scope | **Not documented.** ASSUMPTION A3 (Proposed): see ARCHITECTURE.md §6 |
-| Revenue/funding & distribution plan | **UNKNOWN.** ASSUMPTION A4: pre-revenue, PC-first, no console target before M5 |
-| Real-world ethics/IP (real brands, signage, landmarks) | **DECIDED 2026-12-04 (Owner, via CTO):** real Dhaka brands and landmarks are allowed (Q1 closed) |
+| Team = AI agents committing via git (Gameplay, WorldGen, QA/Perf, Vehicle/Traffic, NPC, EnvArt, Geo Researcher, Story/Mission, Audio) | FACT |
+| **Dev machine = MacBook Air M2** (macOS, Apple silicon, integrated GPU, unified memory, fanless → thermally throttles) | FACT (Owner, via CTO: "i'm using a mac air m2") |
+| Owner decisions (2026-12-04): real Dhaka brands/landmarks allowed; ODbL accepted; **everything free** (no paid LFS/tools/assets/engines); stay within free Git LFS limits; PRs into `develop`, nothing to `main` without review | FACT (Owner, via CTO) |
+| **A1 — Dev hardware:** MacBook Air M2. **RAM size UNKNOWN (8, 16 or 24 GB), macOS version UNKNOWN, SSD free space UNKNOWN.** Plans below assume the worst plausible case (8 GB) and note what changes at ≥16 GB | ASSUMPTION → **OPEN QUESTION Q4 to Owner** |
+| **A2 — CI:** free GitHub-hosted runners only (public repo ⇒ standard runners free). No GPU runners. GPU/perf tests run locally on the Owner's Mac | ASSUMPTION (consistent with free-only) |
+| **A3 — Milestone 2 scope:** see ARCHITECTURE.md §6 (reduced vs rev 1) | ASSUMPTION (Proposed) |
+| **A4 — Business:** pre-revenue, free-only, Mac-first dev; shipping platforms (macOS and/or Windows) undecided | ASSUMPTION |
+| Target fps / resolution: **30 fps at 1280×720 internal render, upscaled** | PROPOSED (for Owner to confirm) |
+
+**Open questions for Owner:** Q4 — Mac RAM (Apple menu → About This Mac), macOS version, free disk space; Q5 — is a second (Windows/Linux) machine ever available for GPU testing? Q6 — shipping platform(s) for M2 demo?
 
 ---
 
-## ADR-001 — Game engine: Unreal Engine 5 (C++), gated by a 2-week hardware spike
+## ADR-001 — Game engine: Godot 4 (primary), UE5 kept as conditional alternative; gated by spike S-0
 
-- **Status:** Proposed (→ Accepted if spike S-0 passes; see Gate below)
-- **Date:** 2026-12-04
-- **Deciders:** Chief Architect; CTO to confirm; Owner (Sakib) to confirm licence/hardware.
+- **Status:** Proposed (rev 2; **changed from rev 1 "UE5"**) · **Date:** 2026-12-04
+- **Deciders:** Chief Architect; CTO to confirm; Owner to answer Q4–Q6.
 
 ### Context
-Needs: dense open-world city, large streamed world, crowds + traffic (thousands of cheap agents), drivable vehicles, high visual fidelity, small team of AI agents working text-first through git and headless tooling, mid-range hardware (A1).
+Hardware is a fanless M2 MacBook Air (RAM unknown, likely 8–16 GB), everything must be free, CI is free GitHub runners, the team is AI agents working text-first through git, and free Git LFS is small (10 GiB storage + 10 GiB/month bandwidth). The brief asks for a dense open-world Dhaka at a GTA-class quality *reference*; on this hardware the achievable fidelity ceiling is set by the Mac, not by the engine.
 
-### Options considered
-| | UE5 | Unity 6 + DOTS | Godot 4 | O3DE |
+### Evidence (official sources, read 2026-12-04)
+**UE5 on Apple silicon**
+- Epic's macOS page lists: **minimum 16 GB RAM**, recommended Apple Silicon **M3 + 32 GB or more**; minimum OS Sonoma 14.5 (UE 5.8); Xcode 26.0+ (26.4 not compatible). Lumen software RT: M1+. **Nanite and Virtual Shadow Maps: M2+ ("Beta support")**. Lumen hardware RT / MegaLights: M2+ ("Experimental"). — https://dev.epicgames.com/documentation/unreal-engine/macos-development-requirements-for-unreal-engine
+- Epic: Nanite on Mac needs the **SM6 Metal RHI, which requires macOS 15+**; M1 will not be supported for Nanite; Metal Shader Converter is "Experimental". — https://www.unrealengine.com/en-US/tech-blog/bringing-unreal-engine-on-macos-up-to-feature-parity-with-windowsprogress-report (Jan 2025)
+- Lumen's stated primary target is 60 fps open worlds on next-gen **consoles**; 8 ms for GI+reflections at 1080p on consoles at Epic scalability. An M2 Air is far below console class. — https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine
+- Forward Shading renderer exists as a lighter path (MSAA/TAA; no screen-space SSR/SSAO/contact shadows; fewer material samplers). — https://dev.epicgames.com/documentation/en-us/unreal-engine/forward-shading-renderer-in-unreal-engine
+- Install size: [third-party] ≈ 28–30 GB minimal engine (≈ 11.6 GB download, ~11 min), up to > 100 GB with extras; launcher wants roughly double free space during install; building from source ≈ 215 GB [third-party]. Source access needs an Epic↔GitHub account link and invitation to the private `EpicGames` org (official). — https://www.unrealengine.com/en-US/ue-on-github ; https://unreal-engine.org/download.html [third-party mirror] ; https://note.com/zfs/n/n860a57e2f467 [third-party]
+- Practical reports [third-party]: a UE 5.7 user on an **8 GB M2** got 1–10 fps in a near-empty level until disabling Nanite, VSM and hardware RT; 8 GB "fine for compiling and testing" but "too low" for multitasking; 16 GB "a HUGE difference"; fanless Airs throttle under sustained load. — https://forums.unrealengine.com/t/how-to-optimize-engine-performance-in-the-editor/2674773 ; https://www.reddit.com/r/unrealengine/comments/17lvmrd/unreal_5_on_mac/
+- Free GitHub runners (public repo): macOS arm64 = **3 vCPU (M1), 7 GB RAM, 14 GB SSD**; Linux x64 = 4 CPU/16 GB/14 GB; job limit 6 h; 5 concurrent macOS jobs on Free plan; 500 MB artifact storage; 10 GB cache/repo. — https://docs.github.com/en/actions/reference/runners/github-hosted-runners ; https://docs.github.com/en/actions/reference/limits
+  ⇒ UE (≥ 30 GB install, ≥ 16 GB RAM min on Mac) **cannot be installed or run on a free GitHub runner**. UE headless cook/build in CI is not possible for free; only self-hosted (the Owner's own Mac) would work.
+- Not verified this session **[unverified]**: Mass, Chaos Vehicles, PCG (incl. GPU PCG) and World Partition behaviour/perf on Mac (CPU-side systems are expected to work but Epic's Mac page lists only the rendering features above); real shader-compile and cook times on an M2 Air.
+
+**Godot 4**
+- MIT licence; no royalty. — https://godotengine.org/license/
+- **Native Metal driver** (Forward+ and Mobile renderers) for all Apple-silicon Macs since 4.4, "significantly faster" than MoltenVK, but docs still label it **experimental**; MoltenVK fallback; MetalFX upscaling option. — https://docs.godotengine.org/en/4.6/engine_details/architecture/internal_rendering_architecture.html ; https://godotengine.org/releases/4.4/
+- Requirements: editor min 4 GB RAM / recommended 8 GB; Forward+ needs Vulkan-1.0-class (Metal on Mac) integrated GPU; exports 2–4 GB RAM. — https://docs.godotengine.org/en/stable/about/system_requirements.html
+- Current stable is **4.7.x** (docs 4.7; release 4.7.2-stable available). **Verified on the box today:** the 78 MB Linux x86_64 build runs `--headless --path … -s script.gd` and printed its result (exit 0); official CLI docs list `--headless`, `--check-only`, `--import`, `--export-release/--export-pack`. — https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html
+- Large worlds: Godot docs say single precision is fine for on-foot open worlds **up to 8192 × 8192 m around the origin**; LWC (`precision=double`) needs a custom engine build and is not needed for Mirpur-scale. — https://docs.godotengine.org/en/stable/tutorials/physics/large_world_coordinates.html
+- Jolt physics integrated in 4.4 (was "experimental" at that release; status in 4.7 **[unverified]**). MultiMesh draws up to millions of instances in one draw; GDExtension/C++ can fill instance buffers directly. — https://godotengine.org/releases/4.4/ ; https://docs.godotengine.org/en/stable/tutorials/performance/using_multimesh.html
+- No built-in World-Partition-like streamer, crowd framework or production vehicle stack (from background knowledge **[unverified]**) → we build them on our engine-free core (ADR-002/003/006).
+- Text-first: `.tscn`/`.tres` scenes/resources are text; project files diff and merge well (background knowledge).
+
+**Unity 6 / DOTS**
+- Personal is free only while revenue+funding < $200K; Pro $210/mo ($2,310/yr) required above that — free today, a paid cliff later. — https://unity.com/products/compare-plans
+- Editor supports Apple silicon macOS (Big Sur+) with Metal; editor min 8 GB RAM recommended. — https://docs.unity3d.com/6000.0/Documentation/Manual/system-requirements.html
+- Entities (DOTS) 1.3 supports 2022.3 LTS / 2023.3+. — https://docs.unity3d.com/Packages/com.unity.entities@1.3/manual/index.html
+- Closed source, proprietary licence/ToS; CI needs licence activation **[unverified]**. Strong for crowds, but closed and tied to a vendor account; less text-first than Godot.
+
+**O3DE**
+- macOS support is **"experimental"**, Apple silicon only, needs macOS 15+, full Xcode + Metal Toolchain; min 16 GB RAM, 6 GB VRAM recommended. — https://docs.o3de.org/docs/welcome-guide/requirements/ → **rejected** on this hardware.
+
+**Other free options** (not evaluated in depth): Stride, Flax, Bevy/custom engines — too small ecosystems / too much engine work for an agent team; not recommended.
+
+### Options matrix (this hardware, free-only)
+| Criterion | Godot 4.7 | UE5 (Nanite/Lumen **off**, lighter config) | Unity 6 + DOTS | O3DE |
 |---|---|---|---|---|
-| Open-world streaming | **World Partition**: single persistent level in grid cells, auto distance streaming, One-File-Per-Actor, HLODs, commandlet builders ([WP docs]) | Scene streaming + DOTS subscenes; assemble yourself | No built-in equivalent to WP (not verified this session) | Level streaming limited; smaller ecosystem (not verified) |
-| Dense geometry / lighting | **Nanite + Lumen + VSM** in-box; need DX12/SM6 + RTX 2000 / RX 6000 / Arc A-series or newer ([UE specs]) | HDRP/URP; no Nanite equivalent in-box (not verified) | Forward+/Mobile renderers; far lower ceiling for city-scale photoreal | Atom renderer; DX12/Vulkan, 6 GB VRAM recommended ([O3DE reqs]) |
-| Crowds/traffic | **MassEntity/MassGameplay + Mass Avoidance** (data-oriented) ([Mass docs]) | **Entities (DOTS) 1.3** — strong, but package pairs with 2022.3/2023.3+ ([Entities]) | Must hand-roll | Must hand-roll |
-| Large worlds | **LWC (double-precision positions)** ([LWC docs]) | Floating origin by hand | Double-precision build option (not verified) | Not verified |
-| Procedural tooling | **PCG framework** incl. GPU processing, biomes, shape grammar ([PCG docs]) | Third-party | Third-party/GDScript | Limited |
-| Vehicles / nav | Chaos Vehicles, NavMesh, Mass-compatible nav (docs landing page could not be fetched; claim from background knowledge — verify at spike) | Wheel Colliders/Unity Physics; third-party | VehicleBody3D (basic) | Basic |
-| Text-first/headless | C++, Python editor scripting, commandlets, Automation, UAT cook/build headless (background knowledge; verify in spike) | C# text assets (YAML scenes), batchmode | **Best**: text scenes (.tscn), tiny, CLI | C++/Python, CMake, text-based |
-| Binary assets in git | Heavy: .uasset/.umap binary → LFS or Perforce | Moderate (YAML+meta; art still binary) | Light | Moderate |
-| Hardware floor | Epic recommends 32 GB RAM, 8 GB+ VRAM, DX12 GPU; 12–16 cores practical for local compile ([UE specs]) | Editor min 8 GB RAM ([Unity reqs]) | Editor 4 GB / rec. 8 GB ([Godot reqs]) | Min 16 GB RAM, 6 GB VRAM rec., 32 GB rec. ([O3DE reqs]) |
-| Licence | Free <$1M revenue; 5 % royalty on lifetime gross above $1M; Epic Store sales royalty-free; source access ([UE licence]) | Personal free <$200K revenue/funding; Pro $210/mo ($2,310/yr) per seat above that ([Unity plans]) | MIT, no royalty ([Godot licence]) | Apache-2.0 (background knowledge) |
+| Runs acceptably on M2 Air with 8 GB | **Yes (editor min 4 GB)** | **No** (Epic min 16 GB; reports of 1–10 fps) | Probably (8 GB rec.) | No |
+| Runs with 16 GB | Yes, comfortably | Yes, lighter config only | Yes | Experimental |
+| Key engine selling points usable on M2 | n/a (none needed) | **Nanite/Lumen/VSM are Beta/experimental on M2 and should be off** ⇒ UE loses most of its advantage; keeps WP/PCG/Mass (unverified on Mac) | DOTS/Burst on Apple silicon [unverified] | — |
+| Free CI (headless build/test) | **Yes: 78 MB binary, Linux + macOS runners** | **No** (disk/RAM) | Needs licence activation [unverified] | No |
+| Binary size in git/free LFS (10 GiB) | Small, text scenes | Large `.uasset/.umap` binaries | Medium | Medium |
+| Agent workflow (text, CLI, scripts) | **Best** (GDScript/C++ GDExtension/JSON, CLI, headless) | Heavy GUI/editor Python, binary assets | OK | OK |
+| Licence/cost | MIT, $0 | Free <$1M then 5% royalty | Free <$200K then Pro | Apache-2.0 [unverified] |
+| Open-world streaming / crowds / vehicles | Build ourselves (on core libs) | In-box (WP/Mass/Chaos) | DOTS in-box; streaming DIY | DIY |
+| Visual ceiling | Moderate (Forward+/Mobile via Metal) | Higher *only* with features this Mac can't run | Moderate–high | — |
 
 ### Decision
-Adopt **Unreal Engine 5.x (C++ + Python tooling)** as the runtime/editor, **pinned to one exact version at spike S-0** (docs viewed show 5.9). Wrap it with an **engine-agnostic core** (see ADR-002) so ~50–60 % of logic (road graph, tile pipeline, traffic/NPC decision logic, save schema, mission graph) is testable without the engine and survives an engine switch.
+**Adopt Godot 4.x (latest 4.7.x stable, exact patch pinned at S-0) as the runtime/editor**, GDScript for glue, **C++ (GDExtension via godot-cpp + our engine-free `libs/`) for hot simulation paths** (traffic, crowds, tile streaming). Keep the architecture engine-agnostic (ADR-002) so a later switch to UE5 on stronger hardware remains possible.
+**UE5 is not rejected for the long term.** Re-open ADR-001 if Owner answers Q4 with ≥16 GB (or a second capable PC exists) *and* wants UE-class fidelity; the lighter UE config (forward shading, Nanite/VSM off, Lumen software or off, baked/stationary lighting) would then be spiked on that machine.
 
-### Why UE5 over the others
-1. The three hardest parts of the brief — city-scale streaming (World Partition), dense detailed urban geometry (Nanite), crowds (Mass) — ship in-box and are documented; in the others we'd build them.
-2. Procedural world generation from GIS data is a core pipeline; PCG + Python editor scripting + World Partition builder commandlets support batch/headless generation.
-3. Licence is free through the first $1M, matching a pre-revenue project (A4).
+### Why the answer changed from rev 1
+Rev 1 chose UE5 because Nanite, Lumen, World Partition and Mass came in-box on a Windows PC. On an M2 Air: (1) Epic's own minimum is 16 GB RAM and Nanite/VSM are Beta and Lumen HW RT experimental on M2; the right config turns them off, removing most of UE's edge; (2) UE cannot be installed or run on free CI runners; (3) free LFS (10 GiB) is easily exhausted by `.uasset` binaries; (4) a fanless Air throttles under UE editor + shader-compile load.
 
-### Why not the others
-- **Unity DOTS**: strongest alternative for crowds and text-friendly assets; loses on in-box high-fidelity rendering and world streaming; Pro licence needed once revenue/funding > $200K.
-- **Godot 4**: best for agents/text/git and lowest hardware needs, lowest cost; but GTA-class urban fidelity, streaming and crowds all become custom engine work. **Fallback** if spike fails hard on hardware.
-- **O3DE**: open source, C++/CMake; smaller ecosystem and tooling maturity, thin crowd/vehicle stack. Not recommended.
-- Others (Stride, Flax, custom engine): not evaluated in depth; a custom engine is out of scope for a small agent team.
+### Negative consequences / risks
+- We must build tile streaming, crowd sim and vehicle controllers ourselves (mitigated by `libs/` engine-free logic and a small M2 scope).
+- Godot's Metal driver is flagged experimental; Jolt integration maturity unverified; Godot lacks a large-scale open-world reference project.
+- Lower out-of-box visual fidelity; "GTA-VI quality" cannot be a target for M2 on this hardware under either engine.
+- Godot 4.x C++ GDExtension ABI/version churn → pin version.
 
-### Negative consequences / risks (also in ARCHITECTURE.md §9)
-- Mid-range GPU + Lumen/Nanite/VSM at city density is the single biggest perf risk. Lumen/Nanite require RTX-2000/RX-6000-class or newer ([UE specs]); anything older forces a no-Lumen fallback.
-- Editor/compile heavy (32 GB RAM recommended, 12–16 cores for practical local compile).
-- Binary-asset workflow is unfriendly to git; mitigations in ADR-004.
-- Agents cannot use the editor GUI: all content ops must be scriptable (ADR-005).
-
-### Gate (spike S-0, ≤ 2 weeks, owner: QA/Perf + Architect)
-Accept ADR-001 only if on assumed hardware A1: (a) empty open-world template cooks and runs headless in CI; (b) 1 km² placeholder city block with ~2,000 Nanite meshes holds ≥ 30 fps @1080p with Lumen on (or ≥ 60 fps with the fallback lighting path); (c) Mass sim of 2,000 pedestrians + 200 vehicles holds ≥ 30 fps; (d) a Python editor script and a `-nullrhi` automation test run in CI. Otherwise re-open: fallback = UE5 with Lumen/Nanite off (scalability tier) or Godot 4 (ADR to be written).
-
-### Sources (all accessed 2026-12-04)
-- [UE specs] https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine
-- [WP docs] https://dev.epicgames.com/documentation/en-us/unreal-engine/world-partition-in-unreal-engine
-- [Mass docs] https://dev.epicgames.com/documentation/en-us/unreal-engine/mass-entity-in-unreal-engine
-- [LWC docs] https://dev.epicgames.com/documentation/en-us/unreal-engine/large-world-coordinates-rendering-in-unreal-engine-5
-- [PCG docs] https://dev.epicgames.com/documentation/en-us/unreal-engine/procedural-content-generation-framework-in-unreal-engine
-- [UE licence] https://www.unrealengine.com/en-US/license
-- [Unity reqs] https://docs.unity3d.com/6000.0/Documentation/Manual/system-requirements.html
-- [Entities] https://docs.unity3d.com/Packages/com.unity.entities@1.3/manual/index.html
-- [Unity plans] https://unity.com/products/compare-plans
-- [Godot reqs] https://docs.godotengine.org/en/stable/about/system_requirements.html
-- [Godot licence] https://godotengine.org/license/
-- [O3DE reqs] https://docs.o3de.org/docs/welcome-guide/requirements/
-- Not verifiable via fetch (pages returned only a table of contents): Chaos Vehicles overview, Automation System, MassGameplay overview, City Sample. Claims relying on these are marked "background knowledge".
+### Gate — spike S-0 (≤ 2 weeks; owner: QA/Perf + Architect). Run on the Owner's M2 Air (record RAM, macOS, heat-soaked results)
+Accept ADR-001 (Godot) only if **all** hold:
+1. `godot --headless --check-only/--import/--export-pack` and an engine-free unit-test suite run green on free GitHub **ubuntu-latest** and **macos-latest (arm64)** runners (workflow committed; link to run).
+2. A placeholder 500 m × 500 m scene (≥ 600 box buildings via MultiMesh/instancing, one terrain/road mesh, directional light, baked or simple lighting) renders at **≥ 30 fps at 1280×720 internal** on the M2 Air after a **15-minute heat-soak** (throttled state), Metal driver, Forward+ or Mobile (record which).
+3. 400 instanced pedestrians (statistical LOD) + 60 animated + 30 simulated vehicles: game-thread logic ≤ 8 ms measured on the same run.
+4. Tile streaming: load/unload a 256 m tile (from the WorldTile contract) with no frame > 50 ms.
+5. Editor stays responsive: editor RAM ≤ 3 GB for the scene above (so it works on an 8 GB Mac).
+If 1 fails ⇒ CI plan falls back to engine-free tests only. If 2–3 fail ⇒ shrink M2 scope (ARCHITECTURE.md §6) before switching engines. If Q4 = ≥16 GB, additionally run **S-0b**: UE 5.8+ lighter-config empty open-world (Nanite/VSM off, Lumen off, forward) measuring the same targets; compare and re-decide.
 
 ---
 
-## ADR-002 — Engine-agnostic core + thin UE adapters
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** Pure C++20 libraries under `Libs/` (no `#include "CoreMinimal.h"`): `dow_core` (math, ids, CRS), `dow_roadgraph`, `dow_tile`, `dow_traffic_logic`, `dow_npc_logic`, `dow_save`, `dow_mission`. UE plugins under `Plugins/Dow*` adapt them. Built by CMake for Linux CI + wrapped as UE modules.
-- **Rationale:** testable in seconds on cheap Linux runners without a GPU/engine; text-only code is ideal for AI agents; reduces engine lock-in.
-- **Consequence:** some duplication of math types; adapter layer must stay thin (enforced by include-lint in CI).
+## ADR-002 — Engine-agnostic core + thin engine adapters
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2: adapters are now Godot GDExtension/GDScript)
+- **Decision:** Pure C++20 libraries under `libs/` (no engine headers, no `godot-cpp`): `dow_core` (math, ids, CRS), `dow_roadgraph`, `dow_tile`, `dow_traffic_logic`, `dow_npc_logic`, `dow_save`, `dow_mission`. Engine adapters live in `extensions/<module>/` (GDExtension, C++) and `game/modules/<module>/` (GDScript/scenes). Libs are built with CMake and unit-tested on free Linux and macOS arm64 runners.
+- **Rationale:** testable without the engine or a GPU; text-only code is ideal for AI agents; keeps the engine swappable (UE5 later).
+- **Consequence:** slight duplication of math types; adapters must stay thin (include-lint in CI).
 
-## ADR-003 — Data-driven world: GIS → road graph + world tiles → UE (generated, not hand-placed)
+## ADR-003 — Data-driven world: GIS → road graph + world tiles → engine (generated, not hand-placed)
 - **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** Source of truth for geography is text data (GeoJSON/JSON + schemas in `Data/schemas/`). A Python pipeline (`Tools/worldgen`) produces `RoadGraph` and `WorldTile` files; UE import is automated (PCG + editor Python). Hand-authored content is overlays only.
-- **Rationale:** geographic accuracy, reproducibility, agent-friendly diffs, small repo.
-- **Risk:** OpenStreetMap data is ODbL (attribution + share-alike for derived databases) — **Accepted by Owner 2026-12-04 (Q2 closed):** attribution and share-alike obligations apply; the Geo Researcher's provenance/licence manifest tracks them. Dhaka OSM completeness/quality is unknown until the Geo Researcher audits it.
+- **Decision:** Geography source of truth is text data (GeoJSON/JSON + schemas in `data/schemas/`). A Python pipeline (`tools/worldgen`) produces `RoadGraph` and `WorldTile` files; the Godot importer (`game/modules/world`) turns tiles into scenes at load time or build time. Hand-authored content is overlays only.
+- **Rationale:** geographic accuracy, reproducibility, agent-friendly diffs, tiny repo (generated tiles are not committed).
+- **Data licence:** OpenStreetMap ODbL **accepted by Owner** (attribution + share-alike for derived databases; credits must ship in-game and in `ASSET_SOURCES_AND_LICENSES.md`). Dhaka OSM completeness is unknown until the Geo Researcher audit.
 
-## ADR-004 — Source control & binary assets
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** Git + Git LFS (`*.uasset *.umap *.png *.tga *.exr *.fbx *.wav *.ogg *.bnk`). Generated artifacts (tiles, cooked data, derived textures) are **not** committed; they are reproduced by pipeline from `Data/` + `Tools/`. Raw large source assets live outside git (object storage) with a checksummed manifest in `Data/assets-manifest.json`. Enable UE One-File-Per-Actor; no Blueprint logic (ADR-005).
-- **Rationale:** keeps clone small; binary merge conflicts avoided by single-owner paths (ARCHITECTURE.md §4).
-- **Decided 2026-12-04 (Owner, via CTO; Q3 closed):** stay within the FREE GitHub LFS limits, no paid storage. Design for a small LFS footprint: generate assets procedurally, keep binaries minimal, never commit large generated artifacts, keep large raw sources outside git with a checksummed manifest. Budget and a CI size check for LFS usage are Proposed; if the free quota is threatened, escalate to the Owner rather than buying storage.
-- **Still open:** dev/CI hardware, M2 scope, fps and platform targets (asked of the Owner via CTO).
+## ADR-004 — Source control & binary assets (free Git LFS only)
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2)
+- **Facts:** GitHub Free LFS = **10 GiB storage + 10 GiB bandwidth per month**; every pushed version of a file counts again in storage; **GitHub Actions downloads of LFS files count against bandwidth**; with a $0 budget, LFS is blocked for the rest of the month once exceeded. — https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-storage-and-bandwidth-usage
+- **Decision:** (1) Default to **no LFS**: prefer text formats (`.tscn/.tres/.gd/.json/.glb` small) and generated assets. (2) LFS only for a short allow-list of small, rarely-changing binaries (`*.png *.ogg *.glb` above 1 MB); hard repo budget **≤ 2 GiB LFS storage** (20 % of free quota; QA enforces in CI via a size check). (3) CI jobs set `GIT_LFS_SKIP_SMUDGE=1`; tests use generated placeholders, never LFS assets. (4) Large/raw sources (DEM, imagery, audio masters) live **outside git** (reproducible download/generation scripts + checksummed manifest `data/assets-manifest.json`). (5) Generated artifacts (tiles, imports, exports) are never committed. (6) If 2 GiB is ever exceeded, stop adding binaries and revisit this ADR; no paid storage.
+- **Supersedes:** rev 1's suggestion of Perforce/paid storage.
 
 ## ADR-005 — Agent-friendly authoring rules
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** (1) Gameplay/system logic in C++ only; Blueprints limited to thin data/asset subclasses created by scripts; (2) all content creation/modification via Python editor scripts or commandlets in `Tools/`; (3) config via `.ini`, DataTables from CSV/JSON, DataAssets generated by scripts; (4) every module has headless automation tests (`-nullrhi`) and engine-free unit tests; (5) CI is the only gate to merge.
-- **Rationale:** binary `.uasset` can't be reviewed in diffs; scripts are.
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2: engine-neutral)
+- **Decision:** (1) Gameplay/system logic in code (GDScript for glue, C++ in `libs/` + GDExtension for hot paths); no logic in hand-edited scenes; (2) scenes/resources are authored as text (`.tscn/.tres`) or **generated by scripts** in `tools/`; (3) config via `.cfg/.json`; data tables as JSON/CSV; (4) every module has engine-free unit tests and headless engine smoke tests (`godot --headless`); (5) CI is the only gate to merge.
+- **Rationale:** reviewable diffs; no GUI-only steps for agents.
 
 ## ADR-006 — Simulation LOD for crowds and traffic
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** Three tiers: **Mass-simulated lightweight agents** (far, no skeletal mesh; instanced meshes/ISM), **medium** (animated crowd, simplified collision), **full actors** (near player: full behaviour/physics). Traffic runs on lane-graph logic (not physics) until promoted near the player to Chaos vehicles. Budgets in INTEGRATION_GUIDELINES.md §7.
-- **Rationale:** the only way to hit density on mid-range hardware.
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2: no Mass Entity)
+- **Decision:** Four tiers: **Statistical** (no entity; counted per lane/sidewalk segment, rendered as MultiMesh billboards/low-poly instances), **Lite** (data-oriented struct-of-arrays in C++, one MultiMesh, no physics), **Animated** (skinned, simple navigation), **Full** (full physics/behaviour near the player). Traffic runs on lane-graph logic (`dow_traffic_logic`) and is promoted to physics vehicles only near the player. Budgets: INTEGRATION_GUIDELINES.md §7.
+- **Rationale:** only way to hit density on a throttled fanless Mac.
 
 ## ADR-007 — Coordinate system and units
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** Source CRS WGS84 (EPSG:4326). World CRS = local ENU tangent plane in **metres**, origin at a fixed anchor (Proposed: Mirpur 10 roundabout, exact lat/lon from Geo Researcher), axes X=East, Y=North, Z=Up, stored as float64. UE maps to cm with Y flipped as needed in **one** adapter (`DowCore::CoordAdapter`). UTM 46N (EPSG:32646) may be used for precision cross-checks. LWC enabled.
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2)
+- **Decision:** Source CRS WGS84 (EPSG:4326). World CRS = local ENU tangent plane in **metres**, origin at a fixed anchor (Proposed: Mirpur 10 roundabout; exact lat/lon from Geo Researcher), axes X=East, Y=North, Z=Up, **float64 in data and libs**. Engine adapter converts to Godot's Y-up, −Z-forward single-precision space in **one place** (`DowCoord`). Because the playable area stays well inside 8192 × 8192 m of the origin, Godot's single precision is sufficient ([docs](https://docs.godotengine.org/en/stable/tutorials/physics/large_world_coordinates.html)); double-precision engine builds are **not** used. If the world grows beyond that, use origin shifting in the adapter.
 
-## ADR-008 — Tests & CI tiers
-- **Status:** Proposed · **Date:** 2026-12-04
-- **Decision:** T0 lint/schema validation (Linux, <2 min) → T1 engine-free unit tests (Linux) → T2 UE headless automation `-nullrhi` (Windows) → T3 nightly perf capture on GPU runner vs budgets → T4 weekly full cook. PRs must pass T0–T2.
+## ADR-008 — Tests & CI tiers (free runners; GPU tests local)
+- **Status:** Proposed · **Date:** 2026-12-04 (rev 2)
+- **Decision:**
+  - **T0** lint + schema/contract validation + LFS-size check — `ubuntu-latest` (4 CPU/16 GB), < 2 min.
+  - **T1** engine-free C++/Python unit + contract tests — `ubuntu-latest` and `macos-latest` (arm64, 3 CPU/7 GB) for Apple-Clang parity.
+  - **T2** Godot headless: `--import`, GDScript `--check-only`, headless smoke scene, `--export-pack` — `ubuntu-latest` (no GPU/render). Godot binary cached (≈ 78 MB zip).
+  - **T3** perf capture (frame time, memory, hitches) — **local on the Owner's M2 Air**, scripted (`tools/qa/perf_run.sh`), results committed as small JSON; always report heat-soaked numbers.
+  - **T4** weekly: macOS arm64 export smoke (`macos-latest`, ≤ 14 GB disk).
+  - Constraints to respect: job ≤ 6 h; ≤ 5 concurrent macOS jobs; artifact storage 500 MB; cache 10 GB. PRs must pass T0–T2.
+- **Not available free:** GPU runners; UE5 in any tier.
+
+## ADR-009 — Free-only constraint and Owner decisions
+- **Status:** Accepted-by-Owner (recorded) · **Date:** 2026-12-04
+- **Decisions (Owner, relayed by CTO):** no paid anything (LFS, tools, assets, engines); stay within free Git LFS limits; if free LFS is insufficient keep large binaries out of git with reproducible download/generation scripts; real Dhaka brands/landmarks allowed; ODbL accepted; agents commit to own feature branches and open PRs into `develop`, nothing merges to `main` without review.
+- **Consequences:** engine must be $0 with no royalty cliff in M2–M4 (Godot MIT; UE5 free <$1M and Unity free <$200K also free but not equally viable on this hardware); assets: no paid marketplace content, only own/procedural/free-licence assets with provenance in `ASSET_SOURCES_AND_LICENSES.md` and `data/assets-manifest.json`; CI: free runners only; real brands/landmarks still need accurate depiction notes from the Geo Researcher (no trademark logos copied from copyrighted imagery without a licence note).
 
 ## Template for new ADRs
 ```
@@ -125,13 +155,3 @@ Accept ADR-001 only if on assumed hardware A1: (a) empty open-world template coo
 - Status: Proposed|Accepted|Superseded by ADR-X   Date: YYYY-MM-DD
 - Context / Decision / Rationale / Consequences / Sources
 ```
-
-## ADR-009: Free-only constraint (Proposed, driven by Owner decision 2026-12-04)
-- **Context:** The Owner decided (2026-12-04, relayed by the CTO): no paid anything: no paid Git LFS, tools, assets or engines. Real Dhaka brands and landmarks are allowed; OSM ODbL is accepted; all agents commit to their own feature branches and open PRs into develop, and nothing merges to main without review.
-- **Decision:**
-  1. Engine: UE5 is free to use below the royalty threshold (5% royalty only above $1M gross revenue per product, per Epic's published terms as read on 2026-12-04; re-verify the licence text at the S-0 spike). Godot 4 (MIT) remains the zero-cost fallback.
-  2. Assets: no paid Fab/Marketplace or third-party paid assets. Use only own/procedurally generated assets, free-licence assets with the licence recorded in a provenance manifest (`Data/assets-manifest.json`), or Epic's free content where its licence permits.
-  3. Git LFS: stay within the free GitHub LFS storage/bandwidth quota. Keep the LFS footprint small: generate assets, minimise binaries, never commit large generated artifacts. If free LFS proves insufficient, keep large binaries OUT of git (reproducible download/generation scripts with checksummed manifests) and revisit ADR-004 (this ADR supersedes the earlier suggestion of Perforce or paid storage).
-  4. Tools/CI: only free tooling (GitHub Actions free tier for public repos, open-source tools). GPU CI runners and Windows UE builds may not be available free, so GPU-dependent tests (T3) may run on the Owner's local hardware or be deferred; this is a risk to be resolved at the S-0 spike.
-- **Consequences:** Art fidelity is limited to what can be generated or freely licensed; CI and build time are constrained; the S-0 spike must also verify that a headless UE5 build/cook and the test tiers can run within free resources.
-- **Open:** dev/CI hardware, M2 scope, fps and platform targets (asked of the Owner via the CTO).

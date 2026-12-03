@@ -1,19 +1,20 @@
-# Module boundaries & ownership (Proposed)
-| Agent | Owns (write) | May read/call | Public API (Architect-reviewed) |
+# Module boundaries & ownership (Proposed, rev 2)
+Paths follow the existing repo case (`data/`, `tools/`, `tests/`, `docs/<role>/`) plus new `libs/`, `game/`, `extensions/`, `config/` (to be added to `AGENT_RESPONSIBILITIES.md`). Branch names are from that file.
+| Role (branch) | Owns (write) | May read/call | Public API (Architect-reviewed) |
 |---|---|---|---|
-| Chief Architect | `/*.md` top-level docs, `/docs/architecture/**`, `/Data/schemas/**`, `/Libs/dow_core/**`, `CODEOWNERS` | all | all contracts |
-| Geo Researcher | `/Data/geo/**`, `/Tools/geo/**`, `/docs/geo/**` | schemas | GeoJSON datasets + provenance manifest |
-| World Generation | `/Libs/dow_roadgraph/**`, `/Libs/dow_tile/**`, `/Plugins/DowWorld/**`, `/Tools/worldgen/**`, `/Data/tiles/**` (generated, git-ignored) | Data/geo, Art registry | RoadGraph, WorldTile, `IDowWorldQuery` |
-| Vehicle/Traffic | `/Libs/dow_traffic_logic/**`, `/Plugins/DowVehicle/**`, `/Plugins/DowTraffic/**`, `/Content/Dow/Vehicles/**` | RoadGraph, `IDowWorldQuery` | `IDowVehicle`, `IDowTrafficQuery` |
-| NPC/Behaviour | `/Libs/dow_npc_logic/**`, `/Plugins/DowNPC/**`, `/Content/Dow/Characters/**` | world query, `IDowVehicle` | `IDowNpc`, `IDowCrowdBudget` |
-| Gameplay | `/Plugins/DowGameplay/**`, `/Source/DowGame/**`, `/Libs/dow_save/**`, `/Config/**` (except perf) | all public APIs | `IDowSaveParticipant`, game events |
-| Story/Mission | `/Libs/dow_mission/**`, `/Plugins/DowMission/**`, `/Data/missions/**`, `/docs/story/**` | Gameplay/World/NPC/Vehicle public APIs | mission graph schema, `IDowMissionHost` |
-| Audio | `/Plugins/DowAudio/**`, `/Content/Dow/Audio/**` | event bus | `IDowAudioEvents` listener |
-| Environment Art | `/Content/Dow/Environment/**`, `/Content/Dow/Materials/**`, `/Tools/art/**` | tile content IDs | asset-pack manifest `Content/Dow/Environment/registry.json` |
-| QA/Perf | `/Tests/**`, `/Tools/qa/**`, `/.github/workflows/**`, `/Config/perf/**` | everything (read) | budgets, test harness |
+| Chief Architect (`feature/architecture`) | root `*.md` docs, `docs/architecture/**`, `data/schemas/**`, `libs/dow_core/**`, `CODEOWNERS` | all | all contracts |
+| Geo Researcher (`feature/city-geography`) | `data/catalogue/**`, `data/geo/**`, `tools/geo/**`, `docs/geo/**` | schemas | GeoJSON datasets + provenance manifest |
+| World Generation (`feature/world-generation`) | `libs/dow_roadgraph/**`, `libs/dow_tile/**`, `game/modules/world/**`, `extensions/world/**`, `tools/worldgen/**`, `data/tiles/**` (generated, git-ignored) | data/geo, asset registry | RoadGraph, WorldTile, `IWorldQuery` |
+| Vehicle & Traffic (`feature/vehicles`) | `libs/dow_vehicle_api/**`, `libs/dow_traffic_logic/**`, `game/modules/{vehicle,traffic}/**`, `extensions/{vehicle,traffic}/**`, `game/assets/vehicles/**`, `docs/vehicles/**` | RoadGraph, `IWorldQuery` | `IVehicle`, `IVehicleFactory`, `ITrafficQuery` |
+| NPC & Behaviour (`feature/npc-ai`) | `libs/dow_npc_logic/**`, `game/modules/npc/**`, `extensions/npc/**`, `game/assets/characters/**`, `docs/npc/**` | world query, `IVehicle` | `INpc`, `ICrowdBudget` |
+| Gameplay (`feature/gameplay`) | `game/project.godot`, `game/modules/gameplay/**`, `extensions/gameplay/**`, `libs/dow_save/**`, `game/config/**`, `docs/gameplay/**` (owns input map, character movement, event bus, save) | all public APIs | `ISaveParticipant`, event bus |
+| Story & Mission (`feature/missions`) | `libs/dow_mission/**`, `game/modules/mission/**`, `data/missions/**`, `docs/story/**` | Gameplay/World/NPC/Vehicle public APIs | mission graph schema, `IMissionHost` |
+| Audio (`feature/audio`) | `game/modules/audio/**`, `game/assets/audio/**`, `docs/audio/**` | event bus | `IAudioEvents` listener |
+| Environment Art (`feature/environment`) | `game/assets/environment/**`, `game/assets/materials/**`, `tools/art/**`, `docs/art/**` | tile content IDs | `game/assets/environment/registry.json` |
+| QA & Performance (`feature/optimization`) | `tests/**`, `tools/qa/**`, `.github/workflows/**`, `config/perf/**`, `docs/qa/**` | everything (read) | budgets, test harness |
 
 ## Rules
-1. One owner per path (enforced via CODEOWNERS). Cross-owner change = PR to owner; `Data/schemas/**` and any `Public/` header change also needs Architect approval.
-2. Branch naming: `feature/<area>` (long-lived, owner) and `feature/<area>/<topic>` (short-lived). Never push to `main`; merge via PR after CI T0–T2.
+1. One owner per path (CODEOWNERS). Cross-owner change = PR to owner; `data/schemas/**` and any public interface header also need Architect approval.
+2. PRs go **into `develop`**; never push to `main`; merge after CI T0–T2 on free runners.
 3. Breaking contract change = new `schema_version`/API version + ADR + migration note in INTEGRATION_GUIDELINES.
-4. Binary assets only under `/Content/**`, LFS-tracked, by Environment Art, Vehicle, NPC, Audio owners respectively.
+4. Binary assets only under `game/assets/**`, small and rare (ADR-004: no-LFS default, ≤ 2 GiB LFS cap); GDExtension binaries and generated tiles are never committed.

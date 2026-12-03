@@ -4,16 +4,16 @@ This document assigns every path in the repository to one role and names the bra
 
 | Role | Owned paths | Branch | Status |
 | --- | --- | --- | --- |
-| Chief Architect | `README.md`, `ARCHITECTURE.md`, `PROJECT_ROADMAP.md`, `AGENT_RESPONSIBILITIES.md`, `DEVELOPMENT_BACKLOG.md`, `TECHNICAL_DECISIONS.md`, `ASSET_SOURCES_AND_LICENSES.md`, `INTEGRATION_GUIDELINES.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/architecture/` | `feature/architecture` | Not started |
-| Geo Researcher | `docs/geo/`, `data/catalogue/` | `feature/city-geography` | Not started |
-| World Generation Engineer | `tools/worldgen/` | `feature/world-generation` | Not started |
-| Environment Art Director | `docs/art/` | `feature/environment` | Not started |
-| Vehicle & Traffic Engineer | `docs/vehicles/` | `feature/vehicles` | Not started |
-| NPC & Behaviour Engineer | `docs/npc/` | `feature/npc-ai` | Not started |
-| Gameplay Engineer | `docs/gameplay/` | `feature/gameplay` | Not started |
-| Story & Mission Designer | `docs/story/` | `feature/missions` | Not started |
-| Audio & Immersion Designer | `docs/audio/` | `feature/audio` | Not started |
-| QA & Performance Engineer | `docs/qa/`, `tests/` | `feature/optimization` | Not started |
+| Chief Architect | `README.md`, `ARCHITECTURE.md`, `PROJECT_ROADMAP.md`, `AGENT_RESPONSIBILITIES.md`, `DEVELOPMENT_BACKLOG.md`, `TECHNICAL_DECISIONS.md`, `ASSET_SOURCES_AND_LICENSES.md`, `INTEGRATION_GUIDELINES.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/architecture/`, `data/schemas/**`, `libs/dow_core/**`, `CODEOWNERS` | `feature/architecture` | Not started |
+| Geo Researcher | `docs/geo/`, `data/catalogue/`, `data/geo/**`, `tools/geo/**` | `feature/city-geography` | Not started |
+| World Generation Engineer | `tools/worldgen/`, `libs/dow_roadgraph/**`, `libs/dow_tile/**`, `game/modules/world/**`, `extensions/world/**`, `data/tiles/**` (generated, git-ignored) | `feature/world-generation` | Not started |
+| Environment Art Director | `docs/art/`, `game/assets/environment/**`, `game/assets/materials/**`, `tools/art/**` | `feature/environment` | Not started |
+| Vehicle & Traffic Engineer | `docs/vehicles/`, `libs/dow_vehicle_api/**`, `libs/dow_traffic_logic/**`, `game/modules/{vehicle,traffic}/**`, `extensions/{vehicle,traffic}/**`, `game/assets/vehicles/**` | `feature/vehicles` | Not started |
+| NPC & Behaviour Engineer | `docs/npc/`, `libs/dow_npc_logic/**`, `game/modules/npc/**`, `extensions/npc/**`, `game/assets/characters/**` | `feature/npc-ai` | Not started |
+| Gameplay Engineer | `docs/gameplay/`, `game/project.godot`, `game/modules/gameplay/**`, `extensions/gameplay/**`, `libs/dow_save/**`, `game/config/**` | `feature/gameplay` | Not started |
+| Story & Mission Designer | `docs/story/`, `libs/dow_mission/**`, `game/modules/mission/**`, `data/missions/**` | `feature/missions` | Not started |
+| Audio & Immersion Designer | `docs/audio/`, `game/modules/audio/**`, `game/assets/audio/**` | `feature/audio` | Not started |
+| QA & Performance Engineer | `docs/qa/`, `tests/`, `tools/qa/**`, `.github/workflows/**`, `config/perf/**` | `feature/optimization` | Not started |
 
 A change to a path is authored on that role’s branch and reviewed by the path owner. Cross-cutting work still has one owning path: the author edits only paths they own, and asks the owner of any other path to take the rest.
 
