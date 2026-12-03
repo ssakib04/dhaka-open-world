@@ -15,7 +15,7 @@ Orchestrator decisions (2026-12-03). These close the questions they name:
 - **Driving hand-off.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. The call that commits that is `HandOverInput`. The other entry methods are `RequestEnter`, `RequestExit`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`, copied from Gameplay PR #1. The Milestone 2 test actor is `DowSandboxVehicle`. Details are in the entry-contract section below.
 - **Traffic side.** Left-hand. Bangladesh drives on the left.
 - **Era and BRT.** Present-day Dhaka. The opening area has no BRT. `bus_brt` stays a deferred catalog entry and is out of scope until a later area.
-- **MRT Line-6.** The elevated viaduct runs through this area [S55]. The road graph must carry clearance height and pier obstructions. Clearance metres, pier size, and pier spacing are not in that source and stay TBD.
+- **MRT Line-6.** The elevated viaduct runs through this area [S55]. World Gen's proposal, pending the Architect, is hand-authored obstacle polygons with clearance values. [S55] and that reply give no clearance metres, so the sample leaves them empty.
 - **Names and marks.** Real brand names are allowed. On-screen marks for now are the brand name plus a generic or stylized mark. Real manufacturer logos remain an open owner decision.
 - **Dev machine.** MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). Budget numbers in `02`, `04`, and `05` are unprofiled proposals for that machine. The engine is still unselected. The Architect has proposed Godot 4 rather than Unreal for this machine; that proposal is pending the owner's approval and is not an ADR.
 
@@ -26,7 +26,7 @@ Decisions still open:
 3. **Coordinate system**: units (assume metres), up axis, coordinate handedness, world origin and floating-origin/rebasing policy for large worlds; world size. Traffic side is already decided: left-hand. That is separate from the engine's axis convention.
 4. **Simulation loop**: fixed physics step is a proposal of 60 Hz for the MacBook Air M2, with a 30 Hz fallback before raising the full-physics count (`02`). Threading model, and whether AI/traffic runs in jobs, are still open. Frame budget proposal: ≤ 2.0 ms CPU for traffic and ≤ 8 full-physics vehicles (`04`). Unprofiled.
 5. **Data format** for definitions (proposal: JSON/YAML `VehicleDef`, hot-reloadable), asset pipeline format (glTF/FBX), naming convention.
-6. **Streaming model**: chunk size, load/unload callbacks, stable IDs for edges/nodes across chunk boundaries.
+6. **Streaming model.** World Gen's proposal, pending the Architect: chunks of 256 m with a halo of at least 48 m; a junction polygon that touches a chunk is fully present in both neighbouring chunks; a boundary-crossing edge keeps the same stable int64 directed-edge id in both chunks. Junction ids are stable int64 too. Load/unload callbacks are still open. Details are in §B.
 7. **Shipping platform** beyond the dev laptop is still open. The dev machine is a MacBook Air M2. Poly, texture, agent, and physics-step figures in `05` / `04` / `02` are proposals for that machine (entry-level Apple Silicon GPU, no dedicated VRAM).
 8. **Input and camera — decided.** Names and signatures are Gameplay's, from PR #1 at `78127f2`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. Seated look is handed-over input. The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. The Milestone 2 test actor is `DowSandboxVehicle`. The entry-contract section below is the copy this pack follows. The old proposal that Vehicles owns the driving controller from the start is withdrawn.
 9. **Event bus / interfaces** to other systems: pedestrians, police/wanted, missions, audio, save/load, weather, damage VFX.
@@ -61,56 +61,64 @@ The vehicle side writes the parked on-foot pawn's transform between `HandOverInp
 PR #1 also names `CanEnter(playerId, seat) -> bool`, `CancelEnter(playerId)`, `GetSeatWorldPose(seatId)`, `OnExitCommitted(playerId)`, and `ForceExit(playerId, fallbackPose?)`. `DowSandboxVehicle` uses those names as written there. `CancelEnter` is illegal after `HandOverInput` without an exit. `MaxEnterSpeed` is still unset; this note does not pick a number. Gameplay does not write `ControlState`. After `HandOverInput`, the driving controller on `DowSandboxVehicle` fills throttle, brake, steer, handbrake, horn, and gear request from the devices it owns (`02`).
 
 ## B. For World Generation (id 18b7bba1-…): road graph requirements
-Please define (or accept this proposal as a starting point) a **road graph** exported per streaming chunk. All of the below is required for the traffic design in `04`.
+
+The field list below is the export World Gen proposed after measuring the Mirpur 10 OSM box. It is a **proposal pending the Architect**, not an accepted ADR. Traffic in `04` reads these fields. `targetSpeed` is dropped; class speed defaults in `04` §4 are what agents use.
 
 ### B1. Entities
-**Edge** (directed or paired): `id` (stable, globally unique), `fromNode`, `toNode`, `centerline` (3D polyline, ≥ 1 point/5 m on curves; arc-length param), `widthProfile` (carriageway left/right bounds along `s`, in m, *real* usable width — not just nominal lane widths), `nominalLaneCount` (hint; markings may be absent), `oneWay`, `roadClass` (`motorway/elevated expressway/arterial/collector/local/alley/market/BRT/service`), `speedLimit` and `targetSpeed` (km/h), `surface` (`asphalt_good/broken/concrete/brick/dirt/waterlogged`), `roughness` (0–1), `slope`, `bankingOptional`, `curvature` (derived), `clearanceM` (bridges, underpasses, overhead wires, and the MRT-6 guideway — double-decker body height ≈4.4 m is an [EST]; MRT clearance metres are TBD, not in [S55]), `viaduct` (`line` such as `MRT-6`, plus `pierObstructions` as intervals along `s` that block part of the carriageway; pier size and spacing TBD), `maxVehicleClass` and `allowedClasses` (alley proposal: `cng_auto`, `cycle_rickshaw`, `moto_125` only; expressway/BRT class limits stay TBD where a source has not fixed the rule). `BRT` remains a class name for a later area. The opening area does not use it.
-**Cross-section**: `footpath` width/side (BRT sample 1.5–3.0 m [S19]), `NMTlane` width (2.5–4.5 m [S19]), median (width, U-turn gaps), `parkingStripe` / `vendorEncroachment` zones (width reductions along `s`), drainage/waterlogging-prone flag.
-**Node/Junction**: `id`, polygon, `controlType` (`none/police/signal/roundabout/stop`), connectors (`fromEdge`,`toEdge`, centerline through junction, allowed vehicle classes), conflict points between connectors (or World Gen supplies polygons and we compute), signal phase groups (if signalled), police post position, crossings, channelisation islands.
-**Points of interest**: bus stops (curb position, `s`, capacity), rickshaw stands, CNG stands, taxi/leguna stands, parking lots, fuel/CNG stations, garages/depots (spawn/despawn), speed breakers, railway level crossings, ferries (if any).
-**Spawn hints**: area-type tags (`commercial/market/residential/industrial/highway`) with demand multipliers; origin–destination zones.
+**Ids and manifest.** Directed-edge ids and junction ids are stable int64. The manifest carries `drivingSide: "left"`.
+**Chunks.** 256 m chunks. Halo at least 48 m. A junction polygon that touches a chunk is stored in full in both neighbouring chunks. An edge that crosses a chunk boundary keeps the same directed-edge id in both chunks.
+**Edge** (directed): `id` (int64), `fromNode`, `toNode`, `centerline` (3D polyline), `oneWay`, `roadClass`, `speedLimit` when a source has one (no `targetSpeed`), `surface`, `nominalLaneCount` only as a hint where a lanes tag exists. v1 width is not a profile along `s`. Each edge class has constant `widthL` and `widthR`: usable carriageway width, not lane width. Each has a provenance flag `widthL_src` and `widthR_src`. An optional per-edge `widthOverride` replaces those class constants on that edge when it is present. The reply does not list the provenance vocabulary and does not give class widths, so this note leaves both unset.
+**Alleys.** Flagged by a width heuristic with `alley_src: heuristic`. Until real data exists, an alley allows only `cng_auto`, `cycle_rickshaw`, and `moto_125`. The reply does not state the width cutoff, so none is written here.
+**Junction.** `id` (int64), polygon, `control` enum: `uncontrolled` (default; this replaces `none`), `give_way`, `stop`, `signal`, `police`, `roundabout`. `police` is hand-directed and is a hand-authored overlay, because OSM will not tag it.
+**MRT-6.** Viaduct and piers are hand-authored obstacle polygons with clearance values. [S55] still has no clearance metres, pier size, or pier spacing. This note does not fill those values.
+**POIs.** Snapped as `(edge, s, side)`. Turn restrictions, `give_way` features, and `traffic_calming` are still to come from World Gen; they are not in this v1 sample.
+**Mirpur 10 OSM box, World Gen-reported for that box only** (not a city-wide figure, and not an `[SRC]`/`[EST]` from `07`): 146 vehicle ways; lanes tagged on 16%; maxspeed on 7.5%; width on 2.7%; surface tagged on 95%; 5 signals; 8 crossings; 5 bus stops; no median objects in OSM.
 
 ### B2. Behavioural semantics we need World Gen to respect
-- **Lane-less reality**: do *not* force lane markings; provide real usable widths. If markings exist, provide them as polylines for visuals only. Where MRT-6 piers stand in the carriageway, the remaining width is the drivable width, and the piers are hard obstructions.
-- Narrow alleys (3–6 m) as legitimate drivable edges for small vehicles (rickshaw/CNG/motorcycle) and non-drivable for buses/trucks — set `roadClass: alley`, `maxVehicleClass: small`, and `allowedClasses` to `cng_auto`, `cycle_rickshaw`, `moto_125`.
-- Elevated expressway/flyover edges with correct Z (ramps), separate from ground edges, with explicit merge connectors.
-- **MRT Line-6** through Pallabi, Mirpur 11, Mirpur 10, and Agargaon is an elevated viaduct [S55], including the published run along the west side of Rokeya Sarani. Ground edges under it need `clearanceM` and pier obstructions. Do not invent clearance or pier dimensions; leave them unset until Geo measures them.
-- Connectivity guarantees: strongly connected main network; no dead-ends unless flagged; no zero-length edges; consistent orientation.
-- **Left-hand traffic** (project decision). Directed edges and connector turns follow it. The near turn is the left turn.
+- **Lane-less reality.** Lane tags are sparse on the Mirpur 10 box (16% of vehicle ways, World Gen-reported for that box only). `nominalLaneCount` is a hint where the tag exists. Agents may still use any lateral offset inside `widthL`/`widthR` (`04`).
+- **Alleys.** World Gen flags them with the width heuristic (`alley_src: heuristic`). Allowed classes until real data exists: CNG, cycle rickshaw, motorcycle.
+- **Left-hand traffic** (project decision). The manifest field is `drivingSide: "left"`. Directed edges and connector turns follow it. The near turn is the left turn.
+- **MRT Line-6** through Pallabi, Mirpur 11, Mirpur 10, and Agargaon is an elevated viaduct [S55], including the published run along the west side of Rokeya Sarani. In the graph it is hand-authored obstacle polygons with clearance values, not a surveyed cross-section from [S55].
+- Connectivity: a junction polygon is whole in every chunk it touches; boundary edges do not change id.
 
 ### B3. Runtime API wanted from World Gen
 - `QueryNearestEdge(position) → (edgeId, s, lateralOffset)`.
 - `SampleEdge(edgeId, s) → position, tangent, bounds, surface`.
 - `GetEdgesInRadius(position, r)`.
-- Chunk events: `OnEdgeChunkLoaded/Unloaded(chunkId, edgeIds)`; stable IDs on boundaries.
+- Chunk events: `OnEdgeChunkLoaded/Unloaded(chunkId, edgeIds)`. Edge ids in those events are the stable int64 ids, identical on both sides of a boundary.
 - Optional dynamic changes: road closures, construction, waterlogging.
-- Export format: binary/JSON; version tag.
+- Still to come from World Gen, not in the v1 sample: turn restrictions, `give_way` features, and `traffic_calming`.
 
-### B4. Proposed minimal graph JSON (strawman)
+### B4. Proposed minimal graph JSON
+Proposal pending the Architect. Widths, chainage, and clearance are null because the World Gen reply did not give those metres. Sample ids are int64-shaped placeholders, not OSM ids. `control: "uncontrolled"` replaces the old `none`.
 ```jsonc
 { "version": 1,
-  "trafficSide": "left",
+  "manifest": { "drivingSide": "left", "chunkM": 256, "haloMinM": 48 },
+  "classWidths": {
+    "arterial": { "widthL": null, "widthR": null, "widthL_src": null, "widthR_src": null }
+  },
   "edges": [
     { "id": 101, "from": 5, "to": 8, "class": "arterial", "oneWay": false,
-      "centerline": [[x,y,z], ...], "widthL": [[s,w], ...], "widthR": [[s,w], ...],
-      "nominalLanes": 3, "speedLimitKph": 40, "surface": "asphalt_broken", "roughness": 0.4,
-      "clearanceM": null,
-      "viaduct": { "line": "MRT-6", "piersObstruct": true, "pierIntervals": [] },
-      "maxVehicleClass": "any", "allowedClasses": null,
-      "footpath": {"left": 2.0, "right": 1.5}, "nmtLane": {"left": 2.5} },
+      "centerline": [[x,y,z], ...],
+      "widthOverride": null,
+      "nominalLanes": null, "speedLimitKph": null, "surface": null },
     { "id": 220, "from": 8, "to": 11, "class": "alley", "oneWay": true,
-      "centerline": [[x,y,z], ...], "nominalLanes": 1, "maxVehicleClass": "small",
+      "centerline": [[x,y,z], ...], "alley_src": "heuristic",
       "allowedClasses": ["cng_auto", "cycle_rickshaw", "moto_125"],
-      "clearanceM": null, "viaduct": null }
+      "widthOverride": null }
   ],
   "nodes": [
-    { "id": 5, "polygon": [[x,y],...], "control": "none",
+    { "id": 5, "polygon": [[x,y],...], "control": "uncontrolled",
       "connectors": [ {"from": 101, "to": 203, "path": [[x,y,z],...] } ] },
     { "id": 8, "polygon": [[x,y],...], "control": "police", "connectors": [] }
   ],
-  "poi": [ { "type": "bus_stop", "edge": 101, "s": 123.4, "side": "left" } ] }
+  "obstacles": [
+    { "kind": "mrt6_viaduct", "polygon": [[x,y],...], "clearanceM": null },
+    { "kind": "mrt6_pier", "polygon": [[x,y],...], "clearanceM": null }
+  ],
+  "poi": [ { "type": "bus_stop", "edge": 101, "s": null, "side": "left" } ] }
 ```
-`clearanceM: null` and `pierIntervals: []` mean those measurements are not known. `control` is the junction control type (`none` is the usual Dhaka case; `police` is the hand-signal case). `side: "left"` is the left-hand curb. Footpath widths in this sample are illustrative, inside the 1.5–3.0 m range cited for a BRT cross-section [S19], not a survey of Mirpur.
+`police` on node 8 is the hand-authored overlay. `obstacles` are the hand-authored MRT-6 viaduct and pier polygons; `clearanceM: null` means the reply did not include a clearance number. A POI is snapped as `(edge, s, side)`. `widthL` / `widthR` are usable carriageway widths for that class, not lane widths. `widthOverride` is this sample's name for the optional per-edge override. `chunkM` and `haloMinM` hold the 256 m chunk and the minimum 48 m halo. World Gen named `drivingSide`, `widthL`, `widthR`, `widthL_src`, `widthR_src`, `alley_src`, the control enum, and the POI triple. The other keys above are labels for that proposal, pending the Architect.
 
 ## C. For GTA-1 (orchestrator)
 1. **Era — decided:** present-day Dhaka. The opening area has no BRT. `bus_brt` (the never-bought 18 m fleet [S19,S20,S22]) stays a deferred catalog entry, out of scope until a later area. MRT Line-6 is in service through this area [S55] and is a viaduct constraint, not a road vehicle.
@@ -129,5 +137,5 @@ Please define (or accept this proposal as a starting point) a **road graph** exp
 - Colour schemes/liveries for CNG and buses; Dhaka-specific door/cage designs — need photo references.
 - Gearbox ratios for the RE 4S.
 - Several vendor pages were only seen as search snippets (see `07-sources.md` status column).
-- MRT Line-6 clearance height, pier size, and pier spacing in the opening area. [S55] gives the elevated alignment and the station names, and nothing else about the cross-section. Those fields stay empty.
+- MRT Line-6 clearance metres, pier size, and pier spacing. [S55] does not give them. The World Gen proposal is hand-authored obstacle polygons with clearance values, and this reply did not include the numbers, so the sample leaves `clearanceM` null.
 - Nothing was tested (no code, no engine). The performance and handling numbers are design targets/estimates, and my point-mass acceleration/top-speed figures come from a quick Python calculation of my own assumptions, not a simulation of the real vehicle.

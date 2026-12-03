@@ -29,16 +29,21 @@ Sim tiers: Full physics / Kinematic / Statistical  (see §8)
 All agents are data-oriented structs (SoA) updated in jobs/threads where the engine allows; per-edge spatial buckets by longitudinal position `s` for neighbour queries (sorted lists per edge).
 
 ## 3. Inputs from the road graph (summary; full list in `06`)
-- Edges: centerline polyline (3D), left/right carriageway bounds, usable width profile `w(s)`, nominal lane count, direction(s), road class, speed limit/target speed, surface & roughness, curvature, slope, footpath/NMT lane extents (BRT sample profile, reference only: 3.5 m BRT/mixed lanes, 2.5–4.5 m NMT lane, 1.5–3.0 m footpath [S19]), `clearanceM` under overhead structure, and viaduct pier obstructions (intervals along `s` that the lane layout must go around).
-- Nodes/junctions: polygon, connectors (edge→edge turn paths) with conflict points, control type (`none | police | signal | roundabout | stop`), signal groups/phases.
-- Points of interest: bus stops/curb zones, rickshaw stands, CNG stands, parking, U-turn gaps, market/street-vendor encroachments (width reductions), pedestrian crossings, speed breakers, railway crossings.
-- Class restrictions: `alley` (and any edge with `maxVehicleClass`) lists which classes may enter. Proposal: alleys allow `cng_auto`, `cycle_rickshaw`, and `moto_125` only.
-Because lane markings are often absent, I treat **lanes as soft guidance**: `nominalLanes` seeds lateral "slots" but agents may use any lateral offset. Under the MRT-6 viaduct, pier obstructions are hard occupancy: agents route around them inside the remaining carriageway.
+World Gen's export below is a **proposal pending the Architect**. There is no per-edge `targetSpeed`; free speed comes from the class defaults in §4.
+
+- Edges: centerline polyline (3D), direction, road class, `speedLimit` only where a source has one, surface. v1 width is constant `widthL` / `widthR` per edge class: usable carriageway width, not lane width, each with `widthL_src` / `widthR_src`, plus an optional per-edge `widthOverride`. `nominalLaneCount` is a hint only where a lanes tag exists.
+- Nodes/junctions: polygon, connectors, control enum `uncontrolled` (default; replaces `none`) | `give_way` | `stop` | `signal` | `police` | `roundabout`. `police` is a hand-authored overlay; OSM will not tag it.
+- POIs snapped as `(edge, s, side)`. Turn restrictions, `give_way` features, and `traffic_calming` are still to come from World Gen.
+- Alleys: `alley_src: heuristic` (a width heuristic; the cutoff was not stated). Until real data exists, alleys allow only `cng_auto`, `cycle_rickshaw`, and `moto_125`.
+- Chunks: 256 m, halo at least 48 m, stable int64 directed-edge and junction ids, manifest `drivingSide: "left"`. A junction polygon that touches a chunk is fully present in both neighbours. A boundary-crossing edge keeps one id.
+Because lane tags are sparse, **lanes stay soft guidance**: where `nominalLaneCount` exists it only seeds lateral slots, and agents may use any offset inside the carriageway widths. MRT-6 piers are hard occupancy (hand-authored obstacle polygons).
+
+World Gen-reported tag coverage for the **Mirpur 10 OSM box only** (not city-wide, not an `[SRC]`/`[EST]` in `07`): 146 vehicle ways; lanes tagged on 16%; maxspeed 7.5%; width 2.7%; surface 95% tagged; 5 signals; 8 crossings; 5 bus stops; no median objects in OSM.
 
 ### 3.1 MRT Line-6 viaduct (opening area)
 DMTCL describes MRT Line-6 as elevated (উড়াল), 21.26 km. The published station list order includes Pallabi, Mirpur 11, Mirpur 10, and Agargaon. The alignment text runs from Uttara 3rd phase through Pallabi and along the west side of Rokeya Sarani via Khamarbari toward Farmgate [S55]. The opening area is those four places, so the viaduct is in this network. Where the guideway and stations sit inside the playable extents is for Geo to trace. This note adds no coordinates.
 
-Traffic and geometry constraint (project requirement, not a surveyed cross-section): the road graph carries clearance height under the guideway and pier obstructions. Lane layout goes around the piers. S55 does not give clearance metres, pier size, or pier spacing. Those fields stay null / TBD. This doc does not invent them.
+Traffic and geometry constraint, as World Gen proposed it (pending the Architect, not a surveyed cross-section): the viaduct and the piers are hand-authored obstacle polygons with clearance values. Lane layout goes around those polygons. [S55] does not give clearance metres, pier size, or pier spacing, and the World Gen reply did not either. Those values stay empty here.
 
 `bus_brt` is a deferred catalog entry. The present-day opening area has no BRT, so there is no BRT lane graph in this network.
 
@@ -64,7 +69,7 @@ Traffic and geometry constraint (project requirement, not a surveyed cross-secti
 Inspired by the SUMO sublane model [S53]: continuous lateral position, vehicles occupy width, lateral gap parameters, pushy/assertive/impatient lane-changing, `latAlignment` preference.
 
 ### 5.1 Corridor state
-Each agent holds `(s, y, ψ)` on its edge: `s` distance along centerline, `y` lateral offset, `ψ` heading error. Edge usable width `w(s)` yields bounds `[yL(s), yR(s)]` (after footpath/obstruction subtraction).
+Each agent holds `(s, y, ψ)` on its edge: `s` distance along centerline, `y` lateral offset, `ψ` heading error. Usable width is the class `widthL` / `widthR`, or that edge's `widthOverride` when set: carriageway width, not a profile along `s`. Bounds `[yL, yR]` are those constants, cut where a hand-authored obstacle polygon (MRT-6 viaduct or pier) blocks the carriageway.
 
 ### 5.2 Occupancy
 A per-edge lateral occupancy structure (e.g. interval lists along `s` buckets of ≈1 m, or a coarse grid with 0.25 m lateral resolution — SUMO notes resolution must be ≤ the narrowest vehicle's width [S53]; narrowest here is the 0.76 m motorcycle [S27] ⇒ 0.25 m resolution is adequate) lets the agent test "is the stripe `[y−w/2−gapLat, y+w/2+gapLat]` free for the next L metres?".
@@ -96,7 +101,7 @@ Horn events (AI honks at slower/blocking vehicles; the player's horn at AI) trig
 
 ## 6. Intersections (signal-less Dhaka style)
 ### 6.1 Control types (from graph)
-`none` (uncontrolled; the most common default), `police` (hand-signal controller at some intersections [S50]), `signal` (auto signals; compliance parameter), `roundabout`, `stop/yield` (rare).
+World Gen's enum, proposal pending the Architect. `uncontrolled` is the default and replaces `none`. The set is `uncontrolled`, `give_way`, `stop`, `signal`, `police`, `roundabout`. `police` is hand-directed and is a hand-authored overlay, because OSM will not tag it [the hand-signal behaviour itself is still the survey in S50]. `give_way` and `stop` are separate values. The Mirpur 10 OSM box has 5 signals (World Gen-reported for that box only).
 
 ### 6.2 Uncontrolled junction = negotiated crossing ("nudge and creep")
 Each junction has conflict zones from connector overlaps. For an agent approaching:
@@ -118,7 +123,7 @@ Each junction has conflict zones from connector overlaps. For an agent approachi
 - **Bus stops**: stopper persona pulls to curb zone (or just the edge), dwell 8–25 s [TUNE], blocks left lane partially, passengers board while moving slowly; follower agents overtake right side.
 - **Rickshaw stands/CNG stands**: queues of waiting vehicles along curb; spawn slots; entry/exit merges.
 - **Parking/double-parking**: width reduction on segment; AI reads obstacles as occupancy stripes.
-- **Market streets / alleys**: very low `v0` (5–12 km/h), widths 3–6 m; allow 2-way squeeze; mixed pedestrians. (Need World Gen to flag.)
+- **Market streets / alleys**: class `v0` stays the low band in §4 (5–12 km/h, **[TUNE]**). World Gen flags an alley with a width heuristic (`alley_src: heuristic`). They did not state the cutoff. Until real data exists, allowed classes are CNG, cycle rickshaw, and motorcycle. Mixed pedestrians still need a pedestrian system.
 - **Emergency vehicles**: siren radius 60 m; others reduce speed and shift lateral by up to 1 m with 70 % probability, some ignore.
 - **Breakdowns/stalls**: 1–3 per km of busy arterial per hour [TUNE] to create obstacles (leguna stalls reported [S30]).
 - **Monsoon waterlogging**: lowers v0 and increases stalls; needs `surfaceCondition` from World Gen/weather.
@@ -140,16 +145,18 @@ Proposals for the dev laptop (MacBook Air M2, entry-level Apple Silicon GPU, no 
 - **Mixed-class weights**: seed from trip shares (walking excluded): rickshaw 30.1, motorcycle 9.5, bus 9.2, CNG 6.1, car 6, leguna 1.5 [S43] — then adjust per road class (e.g., highways exclude rickshaws), per time of day. Must be re-weighted by *vehicle counts*, not trips: TBD.
 - **Visual LOD** couples to `05` (mesh/rig LODs per tier).
 - **Determinism**: per-agent RNG seeded from `(worldSeed, spawnIndex)`; sim step fixed.
-- **Streaming**: network sub-graphs load with World Gen chunks; agents crossing into unloaded chunks are frozen or converted to T3; need chunk-boundary edge IDs stable (see `06`).
+- **Streaming**: network sub-graphs load with World Gen chunks. Proposal pending the Architect (`06`): 256 m chunks, halo at least 48 m, stable int64 edge and junction ids. An agent crossing into an unloaded chunk is frozen or converted to T3. A boundary-crossing edge uses the same id in both chunks.
 
 ## 9. Data structures (proposal)
 ```
 Agent { id, classId, personaId, state: {edge, s, y, v, ψ, vlat}, route[], tier, rng, flags }
-Edge  { id, centerline[], widthProfile[], laneHint, speedLimit, surface, agentsSorted[],
-        roadClass, maxVehicleClass, allowedClasses[], clearanceM, viaductLine, pierObstructions[] }
-Junction { id, connectors[], conflicts[], control, signalPlan/policePlan, claims[] }
+Edge  { id, centerline[], roadClass, speedLimit, surface, agentsSorted[],
+        nominalLaneCount, widthOverride, alley_src, allowedClasses[] }
+Junction { id, polygon, connectors[], conflicts[], control, claims[] }
+Obstacle { kind, polygon, clearanceM }
+Poi { edge, s, side }
 ```
-`pierObstructions[]` are intervals along `s` (occupancy the lane layout goes around). `clearanceM` and pier sizes stay unset until measured; S55 does not provide them.
+`id` on edges and junctions is int64. `widthL` / `widthR` and `widthL_src` / `widthR_src` live on the edge class, not as a profile along `s`. There is no `targetSpeed`. `control` uses `uncontrolled` instead of `none`. MRT-6 viaduct and piers are `Obstacle` polygons; `clearanceM` stays empty until hand-authored. [S55] does not provide it.
 
 ## 10. Calibration & metrics (what we check, from sources)
 - Mean speed per road class vs [S40,S42,S44]; speed ratio with/without rickshaws (11 vs 20 km/h [S44], −25 % speed / −30 % throughput [S45]).
