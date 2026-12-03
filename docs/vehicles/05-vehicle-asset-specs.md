@@ -1,6 +1,6 @@
 # 05 — Vehicle asset specs (dimensions, budgets, rigs)
 
-Engine-agnostic. Real dimensions are from `01` (tags carried). **All polygon, texture and bone budgets below are [TUNE] targets**, not sourced facts; they assume a modern PC/console open-world game with hundreds of visible vehicles, and must be re-set once the Chief Architect picks engine & platform targets. Triangle counts are for the *visible* mesh (tris, not verts).
+Engine-agnostic. Real dimensions are from `01` (tags carried) and are unchanged. **Polygon, texture, and bone budgets below are [TUNE] proposals** for the dev machine, a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). They are not measurements and not a PC/console target. The engine is still unselected; the Architect is re-evaluating it. Triangle counts are for the *visible* mesh (tris, not verts).
 
 ## 1. Common conventions (need Chief Architect sign-off)
 - Units: metres, scale 1:1. Origin: on ground plane, centred between wheels laterally, at the **front axle** longitudinally (alternatively centre of wheelbase — decide with Architect). Forward/up axes per engine.
@@ -12,30 +12,30 @@ Engine-agnostic. Real dimensions are from `01` (tags carried). **All polygon, te
 
 ## 2. Per-vehicle spec
 
-Real size from `01`. Mesh budgets: LOD0 (player/closeup), LOD1 (~30 m), LOD2 (~80 m), LOD3 (impostor/billboard or ≤ 300 tris).
+Real size from `01` (unchanged). Mesh budgets are **[TUNE] proposals**: LOD0 (player/closeup), LOD1 (~15 m), LOD2 (~40 m), LOD3 (impostor/billboard or ≤ 200 tris).
 
-| Vehicle | Real size (m) [tag] | LOD0 / LOD1 / LOD2 tris | Wheels (res) | Skinned bones | Notes |
+| Vehicle | Real size (m) [tag] | LOD0 / LOD1 / LOD2 tris [TUNE] | Wheels (res) [TUNE] | Skinned bones | Notes |
 |---|---|---|---|---|---|
-| `cng_auto` (hero) | 2.658 × 1.300 × 1.700 [S2] | 30 000 / 12 000 / 3 500 | 3 × 1 500 | ≤ 30 (steer, suspension, driver arms, door flap/cage, hood flex, passenger seat) | Interior visible (driver cabin, meter, passenger bench, side cage/curtain); body side doors absent/optional as in RE; per-colour livery (Dhaka colours **TBD via photo reference**) |
-| `cng_auto` (NPC) | same | 8 000 / 3 500 / 1 200 | 3 × 500 | 0 (rigid parts) | share hero textures at lower res |
-| `cycle_rickshaw` | 2.4 × 1.1 × 1.74–1.83 [S5,S6] | 16 000 / 6 000 / 2 000 | 3 × 800 (spokes via alpha card at LOD1+) | ≤ 24 (rider legs/pedal crank sync, handlebar, hood open/closed, tassels via simple sway) | **Art-heavy**: painted back plate, hood, decorations, bell [S5]; art direction needs reference photo pack |
-| `leguna` | [EST] ≈ 5.0 × 1.8 × 2.1 | 20 000 / 8 000 / 2 500 | 4 × 800 | ≤ 20 (door/rear step, hanging riders anim slots) | rider-hanging attachment sockets (rear step, side bars) [S30]; 11–14 seats [S28] |
-| `bus_city` | 10.815 × 2.58 × 1.89 [S16] (body taller in practice; roof height TBD) | 45 000 / 18 000 / 6 000 | 6 × 1 000 | ≤ 24 (doors ×2, wipers, mirrors) | dents/scrapes heavily; destination boards; crowded interior low-poly passengers; 5.7 m WB [S16] |
-| `bus_dd` | [EST] length ≈ 9.2 [S11] × 2.5 × 4.4 | 55 000 / 22 000 / 7 000 | 6 × 1 000 | ≤ 24 | interior upper deck visible (M3+) |
-| `bus_artic` | [EST] ≈ 18 [S19] | 70 000 / 28 000 / 8 000 | 6 × 1 000 | ≤ 40 + articulation joint | defer to later milestone |
-| `car_premio/allion` | 4.595 × 1.695 × 1.475 [S23] | 60 000 / 22 000 / 7 000 (hero-quality car), NPC LOD0 25 000 | 4 × 2 500 | ≤ 24 (steer, doors ×4, hood, trunk, wipers) | interior (dash, seats, steering wheel w/ steer anim) |
-| `car_axio` | 4.400 × 1.695 × 1.475 [S25] | 55 000 / 20 000 / 6 000 | 4 × 2 500 | ≤ 24 | same rig as Premio (re-skin where sensible) |
-| `moto_125` | 2.012 × 0.762 × 1.09 [S27] | 18 000 (bike) + rider 12 000 / 7 000 / 2 500 | 2 × 1 500 | bike ≤ 12; rider ≤ 45 (lean pose blend, pillion variant) | shared rider rig; pillion 0–2 variants |
-| `truck_medium` | WB 4.86–5.33 [S34,S35]; body length TBD | 50 000 / 20 000 / 6 000 | 6 × 1 000 | ≤ 16 | cargo variants (covered van, open deck, tanker) with painted Bengali text decals |
-| `pickup_light` | 5.350 × 1.860 × 1.810 [S36] | 35 000 / 14 000 / 4 500 | 4 × 1 500 | ≤ 20 | open deck, loadable props |
-| `pickup_4x4` | 5.340 × 1.855 × 1.800 [S38] | 45 000 / 18 000 / 5 500 | 4 × 2 000 | ≤ 20 | |
-| `ambulance_hiace` | 4.695 × 1.695 × 1.980 [S33] | 40 000 / 16 000 / 5 000 | 4 × 1 500 | ≤ 20 | siren bar + light emissive anim; rear doors open |
+| `cng_auto` (hero) | 2.658 × 1.300 × 1.700 [S2] | 8 000 / 3 000 / 1 000 | 3 × 400 | ≤ 30 (steer, suspension, driver arms, door flap/cage, hood flex, passenger seat) | Interior visible (driver cabin, meter, passenger bench, side cage/curtain); body side doors absent/optional as in RE; per-colour livery (Dhaka colours **TBD via photo reference**) |
+| `cng_auto` (NPC) | same | 2 500 / 1 000 / 400 | 3 × 150 | 0 (rigid parts) | share hero textures at lower res |
+| `cycle_rickshaw` | 2.4 × 1.1 × 1.74–1.83 [S5,S6] | 5 000 / 2 000 / 700 | 3 × 250 (spokes via alpha card at LOD1+) | ≤ 24 (rider legs/pedal crank sync, handlebar, hood open/closed, tassels via simple sway) | **Art-heavy**: painted back plate, hood, decorations, bell [S5]; art direction needs reference photo pack |
+| `leguna` | [EST] ≈ 5.0 × 1.8 × 2.1 | 6 000 / 2 500 / 800 | 4 × 250 | ≤ 20 (door/rear step, hanging riders anim slots) | rider-hanging attachment sockets (rear step, side bars) [S30]; 11–14 seats [S28] |
+| `bus_city` | 10.815 × 2.58 × 1.89 [S16] (body taller in practice; roof height TBD) | 12 000 / 5 000 / 1 500 | 6 × 300 | ≤ 24 (doors ×2, wipers, mirrors) | dents/scrapes heavily; destination boards; crowded interior low-poly passengers; 5.7 m WB [S16] |
+| `bus_dd` | [EST] length ≈ 9.2 [S11] × 2.5 × 4.4 | 14 000 / 5 500 / 1 800 | 6 × 300 | ≤ 24 | interior upper deck visible (M3+) |
+| `bus_artic` | [EST] ≈ 18 [S19] | 16 000 / 6 000 / 2 000 | 6 × 300 | ≤ 40 + articulation joint | defer to later milestone |
+| `car_premio/allion` | 4.595 × 1.695 × 1.475 [S23] | 8 000 / 3 000 / 1 000 | 4 × 600 | ≤ 24 (steer, doors ×4, hood, trunk, wipers) | NPC car (Milestone 3). Interior (dash, seats, steering wheel w/ steer anim). Brand name plus a generic or stylized mark |
+| `car_axio` | 4.400 × 1.695 × 1.475 [S25] | 7 000 / 2 500 / 800 | 4 × 600 | ≤ 24 | same rig as Premio (re-skin where sensible) |
+| `moto_125` | 2.012 × 0.762 × 1.09 [S27] | 6 000 (bike) + 4 000 rider / 2 500 / 800 | 2 × 400 | bike ≤ 12; rider ≤ 45 (lean pose blend, pillion variant) | shared rider rig; pillion 0–2 variants |
+| `truck_medium` | WB 4.86–5.33 [S34,S35]; body length TBD | 12 000 / 5 000 / 1 500 | 6 × 300 | ≤ 16 | cargo variants (covered van, open deck, tanker) with painted Bengali text decals |
+| `pickup_light` | 5.350 × 1.860 × 1.810 [S36] | 8 000 / 3 000 / 1 000 | 4 × 400 | ≤ 20 | open deck, loadable props |
+| `pickup_4x4` | 5.340 × 1.855 × 1.800 [S38] | 10 000 / 4 000 / 1 200 | 4 × 500 | ≤ 20 | |
+| `ambulance_hiace` | 4.695 × 1.695 × 1.980 [S33] | 9 000 / 3 500 / 1 100 | 4 × 400 | ≤ 20 | siren bar + light emissive anim; rear doors open |
 
-Budget rationale: scenes will usually show ≤ 30 T0/T1 vehicles near the camera at LOD0/1, 100+ at LOD2/3, so the aggregate scene triangle load stays ≈ 1–2 M for vehicles [EST arithmetic: 10×40k + 20×15k + 100×4k + rest]. Revisit when target frame budget known.
+Budget rationale (**[TUNE] proposal**, not a GPU measurement): one hero at LOD0 and the other nearby vehicles at LOD1 or lower, with distant traffic on impostors, aiming to keep vehicle triangles in view under about 150 000. Unified memory on the dev laptop is shared with the CPU, so this cap is deliberately small. Profile on the MacBook Air M2 before raising it.
 
 ## 3. Textures
-- Hero vehicles: 2K albedo/normal/ORM per vehicle (4K only for hero cars if memory allows); NPC variants: 1K/512 (mips). Shared trim sheets for rubber, glass, chrome.
-- Livery system: colour mask + decals (stickers, text in Bengali and English) to build variants cheaply (e.g., CNG colours, bus liveries). **Colour/livery facts for Dhaka (CNG colour, bus company liveries) are TBD and must come from reference photos; not researched here.**
+- **[TUNE] proposal** for unified memory with no dedicated VRAM: hero CNG albedo/normal/ORM at 1024. NPC classes share a 512 atlas. No 2K or 4K vehicle maps in this proposal. Shared trim sheets for rubber, glass, and chrome stay small and reused.
+- Livery system: colour mask + decals (stickers, text in Bengali and English) to build variants cheaply (e.g., CNG colours, bus liveries). Real brand names are allowed. Marks on the mesh are the name plus a generic or stylized shape. Real manufacturer logos remain an open owner decision. **Colour/livery facts for Dhaka (CNG colour, bus company liveries) are TBD and must come from reference photos; not researched here.**
 - Windows: transparent with interior card, no fully modelled interior at LOD2+.
 
 ## 4. Rig & animation requirements

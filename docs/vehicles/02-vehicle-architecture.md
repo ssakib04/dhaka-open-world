@@ -1,11 +1,11 @@
 # 02 — Vehicle architecture (engine-agnostic)
 
-Scope: physics model, per-class handling, damage, data schema, runtime structure. Written so it can be implemented in any engine with rigid bodies + ray/shape casts (Unity, Unreal/Chaos, Godot, custom). Engine choice is pending from the Chief Architect ([ADR-0002](../../TECHNICAL_DECISIONS.md): no engine is selected; these notes stay engine-neutral). Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`.
+Scope: physics model, per-class handling, damage, data schema, runtime structure. Written so it can be implemented in any engine with rigid bodies + ray/shape casts (Unity, Unreal/Chaos, Godot, custom). Engine choice is pending from the Chief Architect ([ADR-0002](../../TECHNICAL_DECISIONS.md): no engine is selected; the Architect is re-evaluating it; these notes stay engine-neutral). Budget figures below are **[TUNE] proposals** for the dev machine, a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). They are not measurements. Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`.
 
 ## 1. Goals
 1. Arcade-realistic: believable weight transfer, load-dependent acceleration, roll risk for tall vehicles — but forgiving at the 5–60 km/h speeds that dominate Dhaka.
 2. One model, many classes: all vehicles are data (`VehicleDef`) on top of the same solver. 3-wheelers, 2-wheelers and rickshaws are variants, not separate code paths where possible.
-3. Cheap enough for ~30 simultaneous full-physics vehicles; everything else uses the kinematic traffic LOD from `04`.
+3. Cheap enough for the dev laptop: proposal **≤ 8** simultaneous full-physics vehicles **[TUNE]**; everything else uses the kinematic traffic LOD from `04`.
 4. Deterministic enough for replays/net later: fixed timestep, no frame-dependent randomness.
 
 ## 2. Layers
@@ -23,8 +23,10 @@ Damage + deformation                                          ← collision impu
 Presentation (wheel/steer/body-roll visuals, audio, VFX)
 ```
 
-Fixed physics step: **60 Hz** (16.67 ms) **[TUNE]**; substep tyres ×2 when wheel slip > threshold.
-Units: SI. Handedness/up-axis follow the Chief Architect's decision (open question). Dhaka traffic **drives on the left** (vehicles are RHD, e.g. Tata Yodha lists RHD [S36]; BRT plan specified right-hand drive buses [S19]) — I am relying on this general knowledge, not on a cited statement; flag for World Gen.
+Player driving input enters this stack only after Gameplay's `IVehicleEntry` hand-off (`03` §4). AI traffic does not use that interface.
+
+Fixed physics step: **60 Hz** (16.67 ms) **[TUNE] proposal** for the MacBook Air M2. If a profile on that machine misses the frame, the fallback proposal is **30 Hz** before raising the full-physics count. Substep tyres ×2 when wheel slip > threshold. Neither rate has been measured.
+Units: SI. World up-axis and coordinate handedness still follow the Chief Architect. Traffic is **left-hand** (project decision: Bangladesh drives on the left). Catalogued vehicles that list RHD match that rule (Tata Yodha [S36]; the BRT plan's right-hand-drive buses [S19]).
 
 ## 3. Rigid body & mass properties
 - Per vehicle: total mass `m`, CoM position `(x_wb_frac, h_com)`, inertia tensor from box approximation `I = m/12·(w²+h², l²+h², l²+w²)` scaled by `inertiaScale` [TUNE] 0.8–1.2.
@@ -124,9 +126,9 @@ Goals: readable, cheap, class-appropriate, non-grisly. NPC vehicles in LOD>0 don
 
 ## 12. Runtime structure (proposal)
 - `VehicleDef` assets (data) → `VehicleInstance` (state) → `VehicleSolver` (system, runs fixed-step) → `VehicleView` (visuals).
-- Controllers: `PlayerController`, `AIController` (from `04`), `ScriptedController` (cutscenes).
-- LOD of simulation: **FullPhysics** (≤~30 near player), **Kinematic** (follow path + simple collision), **Statistical** (no entity). Handoff rules in `04 §8`. Both Full & Kinematic share the same `VehicleDef` so swaps preserve size/mass/class.
-- Performance target (initial, [TUNE]): full-physics vehicle ≤ 0.08 ms CPU each on a mid-range PC → 30 vehicles ≈ 2.4 ms/frame. Needs profiling once the engine is chosen.
+- Controllers: driving input becomes `ControlState` only after Gameplay hands over a seated player through `IVehicleEntry`. Until that hand-off, Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. AI traffic uses `AIController` (from `04`); cutscenes use `ScriptedController`.
+- LOD of simulation: **FullPhysics** (proposal ≤ 8 near the player, **[TUNE]**), **Kinematic** (follow path + simple collision), **Statistical** (no entity). Handoff rules in `04 §8`. Both Full & Kinematic share the same `VehicleDef` so swaps preserve size/mass/class.
+- Performance proposal (**[TUNE]**, unprofiled, dev laptop): all full-physics vehicles together stay within **2.0 ms** CPU/frame. The earlier mid-range-PC sketch (0.08 ms × 30 vehicles) is not the target.
 
 ## 13. Validation plan (once playable)
 - Top speed and 0–40 km/h targets vs data (CNG: 63–65 km/h [S2,S3], 0–40 ≈ 9 s [EST]).

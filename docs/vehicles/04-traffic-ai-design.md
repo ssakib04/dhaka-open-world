@@ -2,7 +2,7 @@
 
 Engine-agnostic. Consumes a **lane/road graph from World Generation** (spec not yet defined — proposed requirements in `06`). All numeric behaviour parameters are **[TUNE]** unless tagged; real-world calibration targets are tagged with sources.
 
-The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)).
+The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). Traffic is **left-hand** (project decision: Bangladesh drives on the left). The era is present-day Dhaka. Agent counts, LOD radii, and the physics step below are **[TUNE] proposals** for a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM), not measurements. The engine is still unselected.
 
 ## 1. What Dhaka traffic is (evidence that drives the design)
 - **Lane-less and heterogeneous**: no lane discipline, variable lane widths (average ≈3.25 m in one study), cars, buses, CNGs, motorcycles, rickshaws sharing the same carriageway [S46,S47]; NMVs usually occupy the curb-side lane but mix with motor traffic at intersections [S45].
@@ -29,10 +29,18 @@ Sim tiers: Full physics / Kinematic / Statistical  (see §8)
 All agents are data-oriented structs (SoA) updated in jobs/threads where the engine allows; per-edge spatial buckets by longitudinal position `s` for neighbour queries (sorted lists per edge).
 
 ## 3. Inputs from the road graph (summary; full list in `06`)
-- Edges: centerline polyline (3D), left/right carriageway bounds, usable width profile `w(s)`, nominal lane count, direction(s), road class, speed limit/target speed, surface & roughness, curvature, slope, footpath/NMT lane extents (BRT sample profile: 3.5 m BRT/mixed lanes, 2.5–4.5 m NMT lane, 1.5–3.0 m footpath [S19]).
+- Edges: centerline polyline (3D), left/right carriageway bounds, usable width profile `w(s)`, nominal lane count, direction(s), road class, speed limit/target speed, surface & roughness, curvature, slope, footpath/NMT lane extents (BRT sample profile, reference only: 3.5 m BRT/mixed lanes, 2.5–4.5 m NMT lane, 1.5–3.0 m footpath [S19]), `clearanceM` under overhead structure, and viaduct pier obstructions (intervals along `s` that the lane layout must go around).
 - Nodes/junctions: polygon, connectors (edge→edge turn paths) with conflict points, control type (`none | police | signal | roundabout | stop`), signal groups/phases.
 - Points of interest: bus stops/curb zones, rickshaw stands, CNG stands, parking, U-turn gaps, market/street-vendor encroachments (width reductions), pedestrian crossings, speed breakers, railway crossings.
-Because lane markings are often absent, I treat **lanes as soft guidance**: `nominalLanes` seeds lateral "slots" but agents may use any lateral offset.
+- Class restrictions: `alley` (and any edge with `maxVehicleClass`) lists which classes may enter. Proposal: alleys allow `cng_auto`, `cycle_rickshaw`, and `moto_125` only.
+Because lane markings are often absent, I treat **lanes as soft guidance**: `nominalLanes` seeds lateral "slots" but agents may use any lateral offset. Under the MRT-6 viaduct, pier obstructions are hard occupancy: agents route around them inside the remaining carriageway.
+
+### 3.1 MRT Line-6 viaduct (opening area)
+DMTCL describes MRT Line-6 as elevated (উড়াল), 21.26 km. The published station list order includes Pallabi, Mirpur 11, Mirpur 10, and Agargaon. The alignment text runs from Uttara 3rd phase through Pallabi and along the west side of Rokeya Sarani via Khamarbari toward Farmgate [S55]. The opening area is those four places, so the viaduct is in this network. Where the guideway and stations sit inside the playable extents is for Geo to trace. This note adds no coordinates.
+
+Traffic and geometry constraint (project requirement, not a surveyed cross-section): the road graph carries clearance height under the guideway and pier obstructions. Lane layout goes around the piers. S55 does not give clearance metres, pier size, or pier spacing. Those fields stay null / TBD. This doc does not invent them.
+
+`bus_brt` is a deferred catalog entry. The present-day opening area has no BRT, so there is no BRT lane graph in this network.
 
 ## 4. Longitudinal model
 - Base: **Intelligent Driver Model** [S54]: `a = a_max·[1 − (v/v0)^4 − (s*/s)²]`, `s* = s0 + v·T + v·Δv/(2√(a_max·b))`.
@@ -114,20 +122,20 @@ Each junction has conflict zones from connector overlaps. For an agent approachi
 - **Emergency vehicles**: siren radius 60 m; others reduce speed and shift lateral by up to 1 m with 70 % probability, some ignore.
 - **Breakdowns/stalls**: 1–3 per km of busy arterial per hour [TUNE] to create obstacles (leguna stalls reported [S30]).
 - **Monsoon waterlogging**: lowers v0 and increases stalls; needs `surfaceCondition` from World Gen/weather.
-- **BRT corridor**: if the game includes it, dedicated lane graph (3.5 m lanes [S19]); platoons of 3 buses [S19]; other vehicles banned except authorised; encroachment parameter for violators [TUNE].
+- **BRT corridor**: out of scope for the present-day opening area. `bus_brt` stays a deferred catalog entry (`01`). The lane widths in [S19] remain a reference profile only. No BRT platoon or dedicated-lane graph is part of this network.
 
 ## 8. Density & LOD optimisation
-Targets (initial, [TUNE]; revise once engine/hardware targets are known): total traffic CPU budget ≤ 2.0 ms/frame on mid-range PC; ≤ 400 simulated agents active at a time; ≤ 30 with full physics.
+Proposals for the dev laptop (MacBook Air M2, entry-level Apple Silicon GPU, no dedicated VRAM). All **[TUNE]**, none measured. Total traffic CPU budget ≤ 2.0 ms/frame; ≤ 80 simulated agents active (T0+T1); ≤ 8 with full physics. Per-agent millisecond sketches from the mid-range-PC draft are withdrawn.
 
 | Tier | Radius from player (m) | Behaviour | Update rate | Approx. budget |
 |---|---|---|---|---|
-| T0 Full physics | 0–50 (≤30 agents; also anything touching the player) | Rigid body + tyres (`02`), full AI, damage | physics 60 Hz; AI 10 Hz | 0.08 ms ea. [TUNE] |
-| T1 Kinematic | 50–250 | Path-follow on corridor model (`s`,`y`,`ψ`), IDM + lateral decisions, simplified collision (capsule/OBB), visuals with fake suspension/lean | 20 Hz pos, AI 5 Hz | 0.005–0.01 ms ea. |
-| T2 Edge-flow (macro) | 250–600 | per-edge queues: flow, density, mean speed; individual agents represented only as *proxy dots* (position along `s`, class, no lateral) for far visuals/impostors | 1–2 Hz | tiny |
-| T3 Statistical | > 600 / off-screen | edge density state, spawn on approach (by demand & edge capacity) | 0.2 Hz | ~0 |
+| T0 Full physics | 0–30 (≤8 agents; also anything touching the player) | Rigid body + tyres (`02`), full AI, damage | physics 60 Hz proposal (30 Hz fallback, see `02`); AI 10 Hz | share of the 2.0 ms proposal |
+| T1 Kinematic | 30–120 | Path-follow on corridor model (`s`,`y`,`ψ`), IDM + lateral decisions, simplified collision (capsule/OBB), visuals with fake suspension/lean | 20 Hz pos, AI 5 Hz | share of the 2.0 ms proposal |
+| T2 Edge-flow (macro) | 120–250 | per-edge queues: flow, density, mean speed; individual agents represented only as *proxy dots* (position along `s`, class, no lateral) for far visuals/impostors | 1–2 Hz | tiny |
+| T3 Statistical | > 250 / off-screen | edge density state, spawn on approach (by demand & edge capacity) | 0.2 Hz | ~0 |
 
-- **Promotion/demotion**: agent promotes T2→T1→T0 as the player approaches (hysteresis ±20 m); demotion preserves `(edge, s, y, speed, class, persona, route)` — the only state needed. T0→T1 requires zero residual rigid-body velocity discontinuity: blend 0.5 s.
-- **Spawn/despawn**: spawn behind view frustum/occluders at edge ends or curb slots; despawn when > 700 m or hidden for > 20 s. Maintain density target per road class & time-of-day: `ρ_target` derived from the calibration targets (mean speed, count) rather than free parameters.
+- **Promotion/demotion**: agent promotes T2→T1→T0 as the player approaches (hysteresis ±10 m **[TUNE] proposal**); demotion preserves `(edge, s, y, speed, class, persona, route)` — the only state needed. T0→T1 requires zero residual rigid-body velocity discontinuity: blend 0.5 s.
+- **Spawn/despawn**: spawn behind view frustum/occluders at edge ends or curb slots; despawn when > 300 m or hidden for > 20 s (**[TUNE] proposal** for the dev laptop). Maintain density target per road class & time-of-day: `ρ_target` derived from the calibration targets (mean speed, count) rather than free parameters.
 - **Density control**: edges in the peak-hour state accept more agents at lower `v0`; use a **fundamental-diagram** curve `q(ρ)` per road class to cap agents per edge (jam density ≈ 150–200 veh/km/lane for cars, higher for mixed small vehicles [EST]; to be checked against studies, e.g. peak directional flow of 2 676 veh/h on one corridor [S46]).
 - **Mixed-class weights**: seed from trip shares (walking excluded): rickshaw 30.1, motorcycle 9.5, bus 9.2, CNG 6.1, car 6, leguna 1.5 [S43] — then adjust per road class (e.g., highways exclude rickshaws), per time of day. Must be re-weighted by *vehicle counts*, not trips: TBD.
 - **Visual LOD** couples to `05` (mesh/rig LODs per tier).
@@ -137,9 +145,11 @@ Targets (initial, [TUNE]; revise once engine/hardware targets are known): total 
 ## 9. Data structures (proposal)
 ```
 Agent { id, classId, personaId, state: {edge, s, y, v, ψ, vlat}, route[], tier, rng, flags }
-Edge  { id, centerline[], widthProfile[], laneHint, speedLimit, surface, agentsSorted[] }
+Edge  { id, centerline[], widthProfile[], laneHint, speedLimit, surface, agentsSorted[],
+        roadClass, maxVehicleClass, allowedClasses[], clearanceM, viaductLine, pierObstructions[] }
 Junction { id, connectors[], conflicts[], control, signalPlan/policePlan, claims[] }
 ```
+`pierObstructions[]` are intervals along `s` (occupancy the lane layout goes around). `clearanceM` and pier sizes stay unset until measured; S55 does not provide them.
 
 ## 10. Calibration & metrics (what we check, from sources)
 - Mean speed per road class vs [S40,S42,S44]; speed ratio with/without rickshaws (11 vs 20 km/h [S44], −25 % speed / −30 % throughput [S45]).

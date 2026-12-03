@@ -45,6 +45,8 @@ Braking: drum brakes [S2]; target deceleration **[TUNE]** ≈ 4.5 m/s² dry (0.4
 Turning: min radius **[EST]** ≈3.0–3.5 m (curb-to-curb ≈ 3.5–4 m) — to be checked against Bajaj's official figure if found (not in the sourced pages). Steering max angle at the front wheel ≈ 40° [TUNE]; speed-sensitive taper `δ_max = 40°/(1+(v/6 m/s)²)`.
 
 ## 4. Controls
+These driving inputs apply only after the player is seated. Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`) and hands input over through `IVehicleEntry`. Vehicles does not own the driving controller before that hand-off.
+
 | Input | Keyboard/gamepad | Behaviour |
 |---|---|---|
 | Throttle | W / RT | drives torque request (0..1) through engine curve and virtual gears |
@@ -78,8 +80,8 @@ Virtual gears: 4 forward [EST], auto up-shift at ≈4800 rpm, down-shift at ≈2
 4. **Police/hand signals**: stopping rule at police-controlled junctions is a soft rule: fines/heat system TBD with GTA-1.
 5. **Fuel/CNG** (optional M3): fuel range from tank data [S1,S2]; refuelling at stations.
 
-## 8. Camera/feel (recommendations)
-Chase camera with FOV 70→85° scaling with speed (effective speed illusions at low speeds), subtle shake over rough surfaces, third-person distance 4.5 m (vehicle only 2.7 m long).
+## 8. Camera/feel (vehicle camera hooks)
+Gameplay owns the on-foot camera. Once `IVehicleEntry` has seated the player, Vehicles owns the vehicle camera hooks. Feel targets for that seated camera are **[TUNE]** proposals: chase camera, FOV 70→85° scaling with speed, subtle shake over rough surfaces, third-person distance 4.5 m (vehicle length 2.658 m [S2]).
 
 ## 9. Test cases (to run once engine exists)
 1. Flat road: 0–40 km/h time matches 8–10 s laden; top speed ≤ 63–65 km/h.
@@ -91,4 +93,4 @@ Chase camera with FOV 70→85° scaling with speed (effective speed illusions at
 7. Replay determinism: same inputs → same final position within 1 cm over 60 s (engine permitting).
 
 ## 10. Deliverables for M2 (engineering tasks, engine-agnostic)
-1. `VehicleDef` loader + CNG def. 2. Wheel/suspension/tyre solver. 3. Powertrain + virtual gearbox. 4. Stability aids + tip-over states. 5. Player controller + camera. 6. Simple damage tiers 0–2 (cosmetic). 7. Test scene with straights, slope, pothole strip, cone circle. 8. Telemetry overlay (speed, rpm, normal loads, lateral g).
+1. `VehicleDef` loader + CNG def. 2. Wheel/suspension/tyre solver. 3. Powertrain + virtual gearbox. 4. Stability aids + tip-over states. 5. Driving controller and vehicle camera hooks, active only after Gameplay's `IVehicleEntry` hand-off (on-foot control, interaction, and entry/exit stay with Gameplay). 6. Simple damage tiers 0–2 (cosmetic). 7. Test scene with straights, slope, pothole strip, cone circle. 8. Telemetry overlay (speed, rpm, normal loads, lateral g).

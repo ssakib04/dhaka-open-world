@@ -10,7 +10,8 @@ An earlier draft of this page described the repository as empty. That did not ma
 - **Paths.** This directory is `docs/vehicles/`, owned by the Vehicle & Traffic Engineer, on branch `feature/vehicles` ([`AGENT_RESPONSIBILITIES.md`](../../AGENT_RESPONSIBILITIES.md)). There is no `Source/` or `Content/` tree. Engine project files stay out until a later ADR.
 - **Opening area.** Mirpur 10, Mirpur 11, Pallabi, and Agargaon, played as one place ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Expansion past those four places waits for Milestone 5.
 - **Milestones.** Milestone 2 is real road geometry, a third-person player, and one drivable vehicle. Traffic is Milestone 3 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). There is still no road-graph spec; `06` proposes one.
-- **Names.** The game is set in real Dhaka, and the catalog uses real vehicle names as sourced baselines. [ADR-0003](../../TECHNICAL_DECISIONS.md) forbids copying the reference game. It does not accept or reject real manufacturer marks on screen; that question stays in `06` §C.5.
+- **Names.** Real vehicle brand names are allowed. On-screen marks for now are the brand name plus a generic or stylized mark. Real manufacturer logos stay an open owner decision (`06` §C.5). [ADR-0003](../../TECHNICAL_DECISIONS.md) still forbids copying the reference game.
+- **Orchestrator decisions (2026-12-03), recorded in `06`.** Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). After the player is seated, Vehicles owns the driving controller and the vehicle camera hooks; input is handed over through `IVehicleEntry`. Traffic is left-hand. The era is present-day Dhaka; the opening area has no BRT (`bus_brt` stays a deferred catalog entry). MRT Line-6's elevated viaduct runs through the opening area [S55]. The dev machine for budget proposals is a MacBook Air M2. The engine is still unselected.
 - No vehicle code is in this pack.
 
 ## Files
@@ -34,4 +35,4 @@ An earlier draft of this page described the repository as empty. That did not ma
 ## Known caveats
 - Several vendor pages were only seen through search-result excerpts rather than a full page open (flagged in `07-sources.md`).
 - Dhaka's actual fleet is old and heavily modified; manufacturer specs are *baselines*, not what is on the road.
-- Trip-based modal shares (walking, rickshaw, …) are not the same as vehicle-count shares on the road. Use them only as rough spawn weights. The opening area is already Mirpur 10, Mirpur 11, Pallabi, and Agargaon; the target era is still open (see `06` §C.1).
+- Trip-based modal shares (walking, rickshaw, …) are not the same as vehicle-count shares on the road. Use them only as rough spawn weights. The era is present-day Dhaka, and the opening area is Mirpur 10, Mirpur 11, Pallabi, and Agargaon.

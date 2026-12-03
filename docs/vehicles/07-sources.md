@@ -1,6 +1,6 @@
 # Sources
 
-Access date for all: 2026-12-04. "Opened" = page/PDF fetched in full or in large part; "Snippet" = only the excerpt returned by web search was seen.
+Access date for S1–S54: 2026-12-04. S55 checked 2026-12-03. "Opened" = page/PDF fetched in full or in large part; "Snippet" = only the excerpt returned by web search was seen.
 
 | ID | Source | URL | Status | Used for |
 |---|---|---|---|---|
@@ -58,3 +58,4 @@ Access date for all: 2026-12-04. "Opened" = page/PDF fetched in full or in large
 | S52 | EASTS vol. 6, "Passing-overtaking characteristics … heterogeneous traffic flow" | https://www.jstage.jst.go.jp/article/easts/6/0/6_0_1471/_pdf/-char/en | Snippet | overtaking behaviour near slow vehicles on Dhaka mid-blocks |
 | S53 | SUMO docs — Sublane model | https://sumo.dlr.de/docs/Simulation/SublaneModel.html | **Opened** | continuous lateral position, per-vehicle width occupancy, lcPushy/lcAssertive/lcImpatience, latAlignment; used as design reference |
 | S54 | Wikipedia — Intelligent driver model (Treiber, Hennecke, Helbing 2000, Phys. Rev. E 62:1805, doi:10.1103/PhysRevE.62.1805) | https://en.wikipedia.org/wiki/Intelligent_driver_model | **Opened** | IDM equations used as car-following base |
+| S55 | DMTCL — MRT Line-6 FAQ (characteristics: elevated structure, 21.26 km, alignment and station list) | https://dmtcl.gov.bd/site/page/2e752bbe-a0bf-4764-a4cc-fd6640db4cd6/- | **Opened** (characteristics section; page dated 31 March 2025, site update 13 April 2025) | Elevated (উড়াল). Stations include Pallabi, Mirpur 11, Mirpur 10, Agargaon. Alignment text: Uttara 3rd phase — Pallabi — west side of Rokeya Sarani via Khamarbari toward Farmgate. No clearance height, pier size, or pier spacing on this page |
