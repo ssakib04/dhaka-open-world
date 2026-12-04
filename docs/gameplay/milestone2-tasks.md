@@ -2,7 +2,9 @@
 
 Godot 4.7.x, ADR-001 Owner-approved pending spike S-0 (`feature/architecture` at `57b2845`). These notes do not add `game/`, `extensions/`, or `libs/` files. Implementation of those paths starts only after S-0 passes.
 
-Gameplay owns the InputMap and character movement. The driving controller and the vehicle camera hooks stay with Vehicle and start at `HandOverInput`. The sandbox actor is `DowSandboxVehicle`. See `interaction-and-vehicle-flow.md`.
+Gameplay owns the InputMap and on-foot movement. After `HandOverInput`, Vehicle owns the driving controller and the vehicle `Camera3D`. `DowVehicle` is the production node. `DowSandboxVehicle` is the Milestone 2 scene that instances it. Gameplay calls `IVehicleEntry` only. See `interaction-and-vehicle-flow.md`.
+
+Physics in `project.godot`, set by Gameplay: 60 Hz and `max_physics_steps_per_frame` 4 (Proposed; S-0 verifies). Engine-free AI is a separate 20 Hz clock. S-0 pins the latest 4.7.x stable at spike time. The renderer is C2’s choice of Forward+ or Mobile; tasks use only features both support. Another agent’s project settings arrive as GitHub issues labelled `project-setting`. Gameplay applies them in its next PR (M2-PS).
 
 Sizing: **S** ≤ 0.5 day, **M** ≈ 1–2 days, **L** ≈ 3–4 days. Estimates assume S-0 has passed and the Architect’s `DowCoord` exists. They do not include the spike itself.
 
@@ -13,6 +15,7 @@ Budget for every playable step: MacBook Air M2, 8 GB unified RAM, the only machi
 ```
 M2-S0  Consume the S-0 spike outcome
   └─ M2-0  Godot project skeleton and save bridge
+       ├─ M2-PS  Apply project-setting issues
        └─ M2-1  Session autoload
             ├─ M2-2  InputMap and action state
             │    ├─ M2-3  CharacterBody3D movement
@@ -24,23 +27,30 @@ M2-S0  Consume the S-0 spike outcome
 M2-9  (parallel, after M2-1) Save section and stubs
 ```
 
-M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish against a dummy `IInteractable` before `DowSandboxVehicle` exists. M2-7 depends on Vehicle adding that actor. Gameplay does not replace it.
+M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish against a dummy `IInteractable` before `DowSandboxVehicle` exists. M2-7 depends on Vehicle adding that scene, which instances `DowVehicle`, and on confirming the seat `Marker3D` procedure. Gameplay does not build either node.
 
 ## Tasks
 
 ### M2-S0 — Consume the S-0 spike outcome
 
 - **Depends on:** ADR-001 spike S-0, owned by QA/Perf and the Architect, run on the Owner’s MacBook Air M2 (8 GB). Not owned by Gameplay.
-- **Work:** Read the spike record. If all six criteria pass, write down the pinned Godot 4.7.x patch and Forward+ or Mobile. The on-foot body stays a `CharacterBody3D` on whatever 3D physics server that project uses. Jolt’s maturity is the vehicle spike’s question, not a second motor in this module. That note unblocks M2-0. If S-0 fails, leave M2-0 blocked. Do not choose another engine here.
-- **Accept:** `docs/gameplay` states either the pinned patch and renderer, or that S-0 failed and M2-0 has not started. No `project.godot` is added by this task’s write-up.
+- **Work:** Read the spike record. The pin is the latest 4.7.x stable at spike time. The renderer is whichever of Forward+ or Mobile meets criterion C2. Record both. On-foot code keeps using `CharacterBody3D`, `SpringArm3D`, and `Camera3D`, which both renderers support. If S-0 fails, leave M2-0 blocked. Do not choose another engine here.
+- **Accept:** `docs/gameplay` states the pinned patch and the C2 renderer, or that S-0 failed and M2-0 has not started. No `project.godot` is added by this task’s write-up.
 - **Size:** S.
 
 ### M2-0 — Godot project skeleton and save bridge
 
 - **Depends on:** M2-S0 pass. Do not start against an unpinned editor build.
-- **Work:** Add `game/project.godot` (window 1280×720, autoload slots empty), `game/modules/gameplay/` GDScript glue, `game/config/`, `libs/dow_save` as engine-free C++20 (CMake, no `godot-cpp`), and `extensions/gameplay` only as the bridge into that lib. No driving controller and no vehicle camera. No platform APIs.
-- **Accept:** Headless `godot --headless --check-only` passes on the pinned build. A dummy `CharacterBody3D` ticks in `_physics_process`. `libs/dow_save` unit-tests without the engine. Units in config are metres and radians.
+- **Work:** Add `game/project.godot` (window 1280×720, physics tick 60 Hz, `max_physics_steps_per_frame` 4, autoload slots empty), `game/modules/gameplay/` GDScript glue, `game/config/`, `libs/dow_save` as engine-free C++20 (CMake, no `godot-cpp`), and `extensions/gameplay` only as the bridge into that lib. No driving controller and no vehicle camera. No platform APIs.
+- **Accept:** Headless `godot --headless --check-only` passes on the pinned build. A dummy `CharacterBody3D` ticks in `_physics_process` at 60 Hz. `libs/dow_save` unit-tests without the engine. Units in config are metres and radians.
 - **Size:** M (L if the pinned build or the GDExtension ABI slips).
+
+### M2-PS — Apply `project-setting` issues
+
+- **Depends on:** M2-0, so `game/project.godot` exists. Also depends on GitHub issues labelled `project-setting` from other agents.
+- **Work:** Apply the requested keys in the next gameplay PR. Do not edit the requesting agent’s branch. Do not change the 60 Hz tick or `max_physics_steps_per_frame` 4 unless the Architect updates that Proposed setting. Skip any key that needs a platform API outside `libs/dow_core/platform/` or a paid tool.
+- **Accept:** Each open `project-setting` issue is either applied in `project.godot` or answered on the issue with the reason it was not. The 60 Hz and step-cap settings are still present.
+- **Size:** S.
 
 ### M2-1 — Session autoload
 
@@ -90,11 +100,11 @@ M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and 
 
 ### M2-7 — Enter/exit with DowSandboxVehicle
 
-- **Depends on:** M2-3, M2-5, M2-6, and `DowSandboxVehicle` from the Vehicle engineer. That actor implements `IInteractable` and `IVehicleEntry`, including `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. It owns the driving controller and the vehicle camera hooks. Gameplay does not build that actor, that controller, or that camera.
-- **Work:** Grounded enter, the handshake, transform ownership, deny paths, `ForceExit`, and the seated load path (skip the enter animation, call `HandOverInput`, do not snap the `SpringArm3D`).
+- **Depends on:** M2-3, M2-5, M2-6, and `DowSandboxVehicle` from the Vehicle engineer. That scene instances `DowVehicle` and implements `IInteractable` and `IVehicleEntry`, including `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. It owns the driving controller and the vehicle `Camera3D`. It exposes a seat `Marker3D`. Gameplay does not build that scene, that controller, or that camera. Gameplay calls `IVehicleEntry` only.
+- **Work:** Grounded enter, the handshake, the parked-body procedure (disable the `CharacterBody3D`; reparent the visual under the seat `Marker3D`; on release, reparent it back and place the body at the exit pose), deny paths, `ForceExit`, and the seated load path (skip the enter animation, same park procedure, `HandOverInput`, follow camera stays inactive). Confirm that procedure with the Vehicle engineer. `docs/vehicles/06` at `83d8389` still says Vehicle writes the parked pawn’s transform.
 - **Accept:**
-  - A grounded `interact` seats the driver. After `HandOverInput`, driving input moves `DowSandboxVehicle`, not the parked body, and the follow arm is released.
-  - Exit places the body at the point the sandbox actor validated. `ReleaseInput` returns input to the on-foot controller and snaps the `SpringArm3D`.
+  - A grounded `interact` seats the driver. After `HandOverInput`, driving input moves `DowVehicle`, not the parked body. The body’s collision, physics, and processing are off. The visual is under the seat `Marker3D`. The vehicle `Camera3D` is current and the follow camera is inactive.
+  - Exit reparents the visual back, places the body at the granted pose, returns input to the on-foot controller, and snaps the `SpringArm3D`. The follow `Camera3D` is current.
   - A denied enter leaves the player on foot with no handover. A denied exit leaves the player seated: driving control and vehicle camera hooks stay with Vehicle.
   - `ForceExit` returns on-foot control and the follow camera.
   - Cancelling mid-enter does not leave a reserved seat, a stuck `Entering` state, or a handover that was not released.
@@ -122,4 +132,4 @@ Also out of scope here: the driving controller, vehicle physics, and the vehicle
 
 ## Open blockers
 
-The Architect questions that still block work are in `architecture.md` §7. M2-0 additionally blocks on M2-S0. M2-7 blocks on `DowSandboxVehicle`.
+Q4b in `architecture.md` §7 is still unanswered and does not block these tasks. M2-0 blocks on M2-S0. M2-7 blocks on `DowSandboxVehicle` and on Vehicle confirming the seat `Marker3D` procedure. M2-PS runs when a `project-setting` issue exists.

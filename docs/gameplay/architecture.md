@@ -1,10 +1,10 @@
 # Gameplay Framework Architecture
 
-Godot 4.7.x design for Dhaka Open World, Milestone 2 and the systems that hang off it. Source: Chief Architect, `feature/architecture` at `57b2845` (PR #2). ADR-001 is Owner-approved and pending spike S-0. The exact 4.7.x patch is pinned at S-0. This note does not add `game/`, `extensions/`, or `libs/` files.
+Godot 4.7.x design for Dhaka Open World, Milestone 2 and the systems that hang off it. ADR-001 is Owner-approved and pending spike S-0. S-0 pins the latest 4.7.x stable available at spike time. The renderer (Forward+ or Mobile) is whichever meets S-0 criterion C2. Until that result is recorded, this module uses only features both renderers support. This note does not add `game/`, `extensions/`, or `libs/` files.
 
-**Owned paths** (`docs/architecture/module-boundaries.md`): `game/project.godot`, `game/modules/gameplay/**`, `extensions/gameplay/**`, `libs/dow_save/**`, `game/config/**`, `docs/gameplay/**`. Gameplay owns the input map and character movement.
+**Owned paths** (`docs/architecture/module-boundaries.md`): `game/project.godot`, `game/modules/gameplay/**`, `extensions/gameplay/**`, `libs/dow_save/**`, `game/config/**`, `docs/gameplay/**`. Gameplay owns the InputMap and on-foot character movement.
 
-**Seated-control ruling.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, the Vehicle/Traffic Engineer owns the driving controller and the vehicle camera hooks. Input is handed over through `IVehicleEntry`. Method names are unchanged: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. The Milestone 2 sandbox actor is `DowSandboxVehicle`. See `interaction-and-vehicle-flow.md`.
+**Settled seated rule.** Gameplay owns the InputMap, on-foot control, the follow camera, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). After `HandOverInput` and until `ReleaseInput`, Vehicle owns the driving controller and the vehicle camera hooks. While seated, the vehicle’s `Camera3D` is current and the follow camera is inactive. Gameplay still reads `exit_vehicle` and `pause`. Method names: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. `DowVehicle` is the production Vehicle-owned node. `DowSandboxVehicle` is the Milestone 2 placeholder scene that instances it. Gameplay calls `IVehicleEntry` only. See `interaction-and-vehicle-flow.md`.
 
 ## 1. Stack this module follows
 
@@ -12,8 +12,8 @@ Godot 4.7.x design for Dhaka Open World, Milestone 2 and the systems that hang o
 |---|---|
 | Engine | Godot 4.7.x. No project is created in this change. M2-0 waits until S-0 passes (ADR-001). |
 | Languages | GDScript for glue, state, interaction, and the on-foot controller. C++20 in `libs/dow_save` with no engine headers and no `godot-cpp`. `extensions/gameplay` is a C++20 GDExtension only for the save bridge and for paths a profile shows are hot. |
-| Units | Metres. Data and `libs/` use the local ENU frame: X=East, Y=North, Z=Up, float64 (ADR-007). Godot is Y-up, −Z forward, single precision. Conversion happens only in `DowCoord` (Architect, `libs/dow_core`). Gameplay does not convert in a second place. |
-| Time | Fixed-timestep simulation (ADR-010). On-foot movement runs in the physics tick (`_physics_process`). The follow camera interpolates in render frames (`_process`). |
+| Units | Metres. Contract positions are ENU float64: East, North, Up. `DowCoord` (Architect, `libs/dow_core`) maps (E, N, U) to Godot (x=E, y=U, z=−N). Gameplay does not convert in a second place. The origin is not hardcoded: local metres are EPSG:32646 minus an integer origin from the world manifest. World Generation proposes (232043, 2635564), about lon/lat (90.37, 23.809), pending Geo Researcher confirmation. |
+| Time | Physics tick 60 Hz, `max_physics_steps_per_frame` 4, set by Gameplay in `project.godot` (Proposed; S-0 verifies). On-foot movement runs in `_physics_process`. The follow camera interpolates in `_process`. Engine-free AI logic runs at a fixed 20 Hz with interpolation. This module does not step that clock. |
 | Portability | No platform-specific APIs. Those belong only in `libs/dow_core/platform/` (Architect). Paths are `res://` and `user://`. The demo is Mac and Windows. Windows is not measured on this machine (ADR-010). |
 | Budget | The only machine is a MacBook Air M2 with 8 GB unified RAM. Design target: 30 fps at 1280×720 internal, upscaled, heat-soaked; game process ≤ 3 GB; editor scene ≤ 3 GB (INTEGRATION_GUIDELINES §7). Everything free (ADR-009): Godot is MIT; no paid tools, assets, or LFS use from this module. |
 | Input and movement | Gameplay owns both. The InputMap lives in `game/project.godot`. On-foot motion is a `CharacterBody3D` in `game/modules/gameplay`. |
@@ -34,9 +34,9 @@ Godot 4.7.x design for Dhaka Open World, Milestone 2 and the systems that hang o
 | On foot          CharacterBody3D in _physics_process             |
 |                  SpringArm3D follow camera in _process           |
 +------------------------------------------------------------------+
-| Seated           DowSandboxVehicle after HandOverInput           |
-|                  Driving controller and vehicle camera hooks     |
-|                  are Vehicle's. Not in game/modules/gameplay.    |
+| Seated           DowVehicle after HandOverInput. Its Camera3D    |
+|                  is current. Follow camera inactive. Driving     |
+|                  controller is Vehicle's.                        |
 +------------------------------------------------------------------+
 | Engine-free      libs/dow_save (this module), libs/dow_core      |
 |                  event bus + DowCoord (Architect)                |
@@ -46,22 +46,22 @@ Godot 4.7.x design for Dhaka Open World, Milestone 2 and the systems that hang o
 Rules:
 
 - While `OnFoot`, the current scene’s player is one `CharacterBody3D`. Gameplay does not take the vehicle as that body.
-- While `InVehicle`, that body is parked and its physics tick is off. `DowSandboxVehicle` is the driven body. Vehicle owns its camera hooks. Gameplay’s `SpringArm3D` is released.
-- Tick, after S-0 pins the physics rate:
-  - `OnFoot`: read InputMap → autoload state → `CharacterBody3D` in `_physics_process` → interaction query on the physics space → UI. Follow camera interpolates in `_process`.
-  - `InVehicle`: Gameplay does not integrate the vehicle and does not move the follow camera. It still reads `exit_vehicle` and `pause`. Driving actions and seated look are read by Vehicle after `HandOverInput`.
+- While `InVehicle`, Gameplay has disabled that body (collision, physics, and processing off) and reparented the player’s visual node under the seat `Marker3D` Vehicle exposes. `DowVehicle` is the driven body. Its `Camera3D` is current. The follow camera is inactive.
+- Tick:
+  - `OnFoot`: read InputMap → autoload state → `CharacterBody3D` in the 60 Hz physics tick → interaction query → UI. Follow camera interpolates in `_process`.
+  - `InVehicle`: Gameplay does not integrate the vehicle and does not update the follow camera. It still reads `exit_vehicle` and `pause`. Driving actions and seated look are read by Vehicle after `HandOverInput`.
 
 ## 3. Module boundaries
 
 | Module | Path | Owns | Does not own |
 |---|---|---|---|
-| Gameplay | paths in the header | InputMap, on-foot `CharacterBody3D`, follow `SpringArm3D`, interaction, entry/exit calls, session autoload, event-bus tags, save section | Driving controller, vehicle camera hooks, vehicle physics, `libs/dow_vehicle_api`, world streaming, `DowCoord` |
-| Vehicle | `game/modules/vehicle`, `extensions/vehicle`, `libs/dow_vehicle_api` | `DowSandboxVehicle`, seats, exit geometry, and — after `HandOverInput` — the driving controller and vehicle camera hooks | On-foot movement, the InputMap resource, the follow camera, session state |
-| Architect | `libs/dow_core` | `DowCoord`, the engine-free event-bus type, platform APIs | Gameplay policy |
+| Gameplay | paths in the header | InputMap, on-foot `CharacterBody3D`, follow `SpringArm3D`, interaction, `IVehicleEntry` calls, session autoload, `Dow.Gameplay.*` tags, the Godot signal bridge, save section, `project.godot` physics keys above | Driving controller, vehicle camera, vehicle physics, `libs/dow_vehicle_api`, the engine-free event bus, `DowCoord` |
+| Vehicle | `game/modules/vehicle`, `extensions/vehicle`, `libs/dow_vehicle_api` | Production node `DowVehicle`. M2 scene `DowSandboxVehicle` instances it. Seat `Marker3D`. After `HandOverInput`, the driving controller and the vehicle `Camera3D`. `IVehicle::set_control` is the AI/traffic path only | On-foot movement, the InputMap, the follow camera, player enter/exit |
+| Architect | `libs/dow_core` | Engine-free event bus, tag registry, `DowCoord`, platform APIs | Gameplay policy, `Dow.Gameplay.*` tag strings |
 
-`IVehicleEntry` signatures stay free of Godot types. `PlayerId` is a `DowId` (`uint64`), not a `Node`. The Godot scene for `DowSandboxVehicle` is Vehicle’s to add. Gameplay only calls the methods.
+`IVehicleEntry` is the settled player-to-vehicle contract. `request_enter` and `exit` are being removed from `IVehicle`. Gameplay does not call `set_control`. Signatures stay free of Godot types. `PlayerId` is a `DowId` (`uint64`), not a `Node`.
 
-Shared save and events use the Architect’s names: `IDowSaveParticipant` (`libs/dow_save`, this module) and the tag bus (`Dow.<Module>.<Event>`), implemented in `libs/dow_core` and bridged to Godot signals from `game/modules/gameplay`.
+The engine-free bus and the tag registry live in `libs/dow_core`. Gameplay owns only the Godot signal bridge and tags under `Dow.Gameplay.*`. Each module owns its own prefix. A new cross-module tag is a GitHub issue labelled `contract-request`, assigned to the Architect. Another agent’s `project.godot` keys arrive as issues labelled `project-setting`. Gameplay applies those keys in its next PR and does not edit their branch to do it.
 
 ## 4. Session
 
@@ -73,7 +73,7 @@ Shared save and events use the Architect’s names: `IDowSaveParticipant` (`libs
 | `MainMenu` | off | menu camera | off |
 | `Loading` | off | held frame | off |
 | `InGame` / `OnFoot` | `CharacterBody3D` physics tick | `SpringArm3D` in `_process` | on |
-| `InGame` / `InVehicle` | `DowSandboxVehicle` | Vehicle camera hooks | off (`exit_vehicle` is an action, not a focus) |
+| `InGame` / `InVehicle` | `DowVehicle` | Vehicle `Camera3D` current; follow camera inactive | off (`exit_vehicle` is still read) |
 | `Paused` | physics tick paused | follow rig frozen, or Vehicle hooks held via `SuspendInput` | off |
 | `Cutscene` | scripted or off | cinematic `Camera3D` | off |
 
@@ -105,16 +105,16 @@ Designed so the M2 surface does not have to be replaced. Not M2 work except the 
 - A GDScript `Resource` may mirror a slot in memory for the autoload. `extensions/gameplay` is the bridge that calls the C++ lib. The bridge is not a second serializer.
 - Gameplay’s section records the player pose and the seated vehicle id. Vehicle, NPC, and Mission own their own sections and implement `IDowSaveParticipant`.
 - Writes happen in `InGame` or `Paused`, never mid-enter or mid-`Loading`.
-- Load: `Loading` → apply sections → `InGame`. On foot, place the `CharacterBody3D` and snap the `SpringArm3D`. Seated: park the body, call `HandOverInput`, skip the enter animation, and let Vehicle snap its camera hooks.
+- Load: `Loading` → apply sections → `InGame`. On foot, place the `CharacterBody3D` and snap the `SpringArm3D`. Seated: disable the body, reparent the visual under the seat `Marker3D`, call `HandOverInput`, skip the enter animation, and make the vehicle `Camera3D` current.
 
 ### Events
 
-Publish tags. Do not call Audio, Mission, or QA directly. The bus type is `libs/dow_core`; the signal bridge is gameplay glue.
+Do not call Audio, Mission, or QA directly. Publish `Dow.Gameplay.*` through the signal bridge. The bus itself is `libs/dow_core`. Gameplay does not add another module’s prefix.
 
 ## 6. File layout (not created by this note)
 
 ```
-game/project.godot                          # InputMap, autoloads, window 1280×720
+game/project.godot                          # InputMap, 60 Hz, max_physics_steps_per_frame 4, 1280×720
 game/config/player.json                     # on-foot tunables, SI units
 game/modules/gameplay/player/player.tscn    # CharacterBody3D + SpringArm3D + Camera3D
 game/modules/gameplay/player/player_body.gd # movement policy, _physics_process
@@ -127,22 +127,24 @@ libs/dow_save/                              # C++20, CMake, no godot-cpp
 docs/gameplay/
 ```
 
-`DowSandboxVehicle` is not in this tree. Vehicle adds it under `game/modules/vehicle/`.
+`DowVehicle` and `DowSandboxVehicle` are not in this tree. Vehicle adds them under `game/modules/vehicle/`.
 
-## 7. Open questions the Architect docs leave open
+## 7. Open question
 
-1. **S-0 outcome.** Exact Godot 4.7.x patch, and Forward+ or Mobile. M2-0 does not start until S-0 passes. If S-0 fails, ADR-001 is re-opened and this module does not pick a replacement. Jolt’s maturity is unverified for vehicles; the on-foot body does not grow a second motor because of that.
-2. **Q4b.** macOS version and free disk on the 8 GB Mac are still unknown (`TECHNICAL_DECISIONS.md`).
-3. **World anchor.** ADR-007 proposes the Mirpur 10 roundabout. The lat/lon is the Geo Researcher’s. `DowCoord` cannot be fixed until that anchor exists.
-4. **Frame budget confirmation.** 30 fps at 1280×720 is the number these notes use. The facts table still marks that target PROPOSED for the Owner to confirm.
-5. **Physics tick rate.** ADR-010 requires a fixed step and does not name hertz. This module uses Godot’s physics tick and does not choose a second rate.
-6. **Parked body in the scene tree.** ADR docs do not say whether the seated `CharacterBody3D` is reparented to `Seat_Driver` or hidden in place. Vehicle still owns its transform between `HandOverInput` and `ReleaseInput`.
+**Q4b.** macOS version and free disk on the 8 GB Mac are still unknown (`TECHNICAL_DECISIONS.md` on `feature/architecture` at `57b2845`).
 
-## 8. Conflicts with the Architect docs
+The 30 fps at 1280×720 figure is the design budget these notes use. That same facts table still marks the target PROPOSED for the Owner to confirm.
 
-Kept as written because the seated contract is already the one `docs/vehicles/06` implements. Not resolved here.
+## 8. Settled with the Architect
 
-1. **Two vehicle APIs.** INTEGRATION_GUIDELINES §3.3 defines `IVehicle::request_enter`, `exit`, and `set_control(VehicleControl)` in `libs/dow_vehicle_api`. `VehicleControl` is throttle, brake, steer, handbrake, and gear. This module calls `IVehicleEntry` (`RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`), hands seated look over with `HandOverInput`, and does not write that struct. NPC text in §3.4 says NPCs enter through `IVehicle::request_enter`, which is a different method. `docs/vehicles/06` at `83d8389` keeps the Gameplay names and does not rename them to the header.
-2. **Node name.** The M2 test actor is `DowSandboxVehicle`. §3.3’s Godot adapter is a `DowVehicle` node. These notes do not merge the two names.
-3. **Camera line.** ARCHITECTURE.md §5 lists camera under Gameplay with no seated split. These notes keep the follow `SpringArm3D` here and the vehicle camera hooks on Vehicle after `HandOverInput`.
-4. **Event-bus path.** Module boundaries say Gameplay owns the bus. §3.6 puts the engine-free implementation in `libs/dow_core` (Architect). These notes own the tags and the signal bridge, and do not take `libs/dow_core`.
+These are the rulings. They are not open.
+
+1. **`IVehicleEntry` is the player-to-vehicle contract.** `IVehicle::set_control` is only the AI/traffic path. `request_enter` and `exit` are being removed from `IVehicle`. Gameplay does not call them.
+2. **`DowVehicle` is the production node Vehicle owns.** `DowSandboxVehicle` is the Milestone 2 placeholder scene that instances it. Gameplay calls `IVehicleEntry` only.
+3. **Seated camera and input.** After `HandOverInput` and until `ReleaseInput`, Vehicle owns the driving controller and the vehicle camera hooks. The vehicle `Camera3D` is current. The follow camera is inactive. Gameplay still reads `exit_vehicle` and `pause`.
+4. **Event bus.** The engine-free bus and the tag registry are in `libs/dow_core` (Architect). Gameplay owns the Godot signal bridge and `Dow.Gameplay.*` only.
+5. **Physics step.** 60 Hz and `max_physics_steps_per_frame` 4 in `project.godot` (Proposed; S-0 verifies). Engine-free AI is 20 Hz with interpolation, not this tick.
+6. **Origin.** Not a constant in gameplay code. EPSG:32646 minus the manifest’s integer origin. `DowCoord` maps (E, N, U) to (x=E, y=U, z=−N).
+7. **Parked body (Proposed, confirm with Vehicle).** On `HandOverInput`, Gameplay disables the `CharacterBody3D` (collision, physics, and processing off) and reparents the player’s visual node under the seat `Marker3D`. On release, Gameplay reparents that visual back and places the player at the exit pose. This replaces the earlier rule that Vehicle writes the parked pawn’s transform. `docs/vehicles/06` at `83d8389` still states that earlier rule. Confirm the Marker3D procedure with the Vehicle engineer before M2-7.
+
+`feature/architecture` at `57b2845` has not yet been edited to this ruling. INTEGRATION_GUIDELINES §3.3 there still shows `request_enter` / `exit` on `IVehicle`, and ADR-007 there still names a Mirpur 10 roundabout anchor. This note follows the ruling above.

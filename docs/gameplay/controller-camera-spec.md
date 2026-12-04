@@ -2,9 +2,9 @@
 
 Godot 4.7.x. On-foot controller and follow camera only. Gameplay owns character movement and the InputMap (`game/project.godot`). The driving controller and the vehicle camera hooks belong to Vehicle after `HandOverInput` (`interaction-and-vehicle-flow.md`).
 
-ADR-001 is Owner-approved pending S-0. Distances are metres. Angles stored in `game/config/player.json` are radians (INTEGRATION_GUIDELINES §2). Godot’s `Camera3D.fov` property is degrees; the glue converts. Godot’s `floor_max_angle` is radians. The engine frame is Y-up, −Z forward. ENU (X=East, Y=North, Z=Up, float64) is only at save and world-query boundaries, through `DowCoord`.
+ADR-001 is Owner-approved pending S-0. S-0 pins the latest 4.7.x stable at spike time and chooses Forward+ or Mobile by criterion C2. This camera uses `SpringArm3D` and `Camera3D`, which both renderers provide. Distances are metres. Angles stored in `game/config/player.json` are radians (INTEGRATION_GUIDELINES §2). Godot’s `Camera3D.fov` property is degrees; the glue converts. Godot’s `floor_max_angle` is radians. `DowCoord` maps contract (E, N, U) to Godot (x=E, y=U, z=−N). The world origin is the manifest’s integer EPSG:32646 origin, not a constant in this spec.
 
-Movement runs in `_physics_process` on a `CharacterBody3D`. The follow camera interpolates in `_process`. No per-frame integration of the body.
+Movement runs in `_physics_process` on a `CharacterBody3D`. Gameplay sets the physics tick to 60 Hz and `max_physics_steps_per_frame` to 4 in `project.godot` (Proposed; S-0 verifies). The follow camera interpolates in `_process`. No per-frame integration of the body.
 
 ## 1. On-foot body
 
@@ -52,12 +52,12 @@ The arm’s lag times are exponential half-times in seconds (`follow_pos_lag`, `
 | Mode | When | Behavior |
 |---|---|---|
 | `Follow` | `OnFoot` | `SpringArm3D` in `_process` |
-| `Released` | `InVehicle` | Arm not updated and not current. Vehicle camera hooks are current |
+| `Released` | `InVehicle` | Follow `Camera3D` is inactive and not current. The vehicle’s `Camera3D` is current |
 | `Frozen` | `Paused` while `OnFoot` | No `_process` update. While seated, `SuspendInput` holds Vehicle’s hooks; this arm does not |
 | `Cinematic` | `Cutscene` | Another `Camera3D` is current |
 | `Snap` | on-foot load, spawn, teleport | One render frame: arm at the target pose, zero lag, then `Follow` |
 
-A seated load does not snap this arm. `HandOverInput` releases it. `ReleaseInput` snaps it onto the body. Do not blend it out from inside the vehicle. If the snap pose starts inside the vehicle, pull out to `camera_min_distance` along the follow direction before the next `Follow` frame.
+A seated load does not snap this arm. `HandOverInput` makes this `Camera3D` inactive. `ReleaseInput` makes it current again and snaps it onto the body after Gameplay has placed that body at the exit pose. Do not blend it out from inside the vehicle. If the snap pose starts inside the vehicle, pull out to `camera_min_distance` along the follow direction before the next `Follow` frame.
 
 Failed enter does not call `HandOverInput`. Denied exit does not call `ReleaseInput`.
 
@@ -117,6 +117,6 @@ Defined in `game/project.godot`, owned by Gameplay, for Mac and Windows with the
 
 On-foot and session, read by this module: `move_forward`, `move_back`, `move_left`, `move_right`, `sprint`, `jump`, `look_left`, `look_right`, `look_up`, `look_down`, mouse look, `interact`, `pause`, `exit_vehicle`.
 
-Driving actions are in the same map and are not read by this script after `HandOverInput`: `throttle`, `brake`, `steer_left`, `steer_right`, `handbrake`, `horn`. `DowSandboxVehicle` reads those, plus seated look. `exit_vehicle` and `pause` stay here.
+Driving actions are in the same map and are not read by this script after `HandOverInput`: `throttle`, `brake`, `steer_left`, `steer_right`, `handbrake`, `horn`. `DowVehicle` reads those, plus seated look. `exit_vehicle` and `pause` stay here.
 
-Questions the Architect has not answered are in `architecture.md` §7. Dead zones are not specified there; until they are, use Godot’s default axis dead zone and record it in `game/config/player.json` rather than inventing a second curve.
+The open question that still blocks nothing in this table is Q4b in `architecture.md` §7. Dead zones are not specified by the Architect; use Godot’s default axis dead zone and record it in `game/config/player.json`. Another agent’s project settings arrive as GitHub issues labelled `project-setting`. Gameplay applies them in its next PR.

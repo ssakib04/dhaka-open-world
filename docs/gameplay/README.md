@@ -6,7 +6,7 @@ Engine: Godot 4.7.x, Owner-approved pending spike S-0 (ADR-001 on `feature/archi
 
 Milestone 2 design docs:
 
-- [architecture.md](architecture.md) — Godot mapping, session autoload, save, and conflicts with the Architect’s vehicle API
-- [controller-camera-spec.md](controller-camera-spec.md) — `CharacterBody3D`, `SpringArm3D`, and on-foot tunables
-- [interaction-and-vehicle-flow.md](interaction-and-vehicle-flow.md) — `IVehicleEntry` and `DowSandboxVehicle`
-- [milestone2-tasks.md](milestone2-tasks.md) — tasks, including M2-S0 which waits on the spike
+- [architecture.md](architecture.md) — Godot mapping, the settled player/vehicle contract, and the one open question (Q4b)
+- [controller-camera-spec.md](controller-camera-spec.md) — `CharacterBody3D`, follow `SpringArm3D`, and the 60 Hz physics tick
+- [interaction-and-vehicle-flow.md](interaction-and-vehicle-flow.md) — `IVehicleEntry`, `DowVehicle`, and the `DowSandboxVehicle` placeholder
+- [milestone2-tasks.md](milestone2-tasks.md) — tasks, including M2-S0 and M2-PS (`project-setting` issues)
