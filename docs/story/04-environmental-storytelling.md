@@ -1,11 +1,11 @@
 # 04 — Environmental Storytelling
 
-Goal: the city tells the story when no one is talking. All brands/posters are **fictional**; real brand names must not appear (replace with fictional equivalents). `[TV-LEGAL]`
+Goal: the city tells the story when no one is talking. Antagonist campaigns (SNG banners, fictional radio ads) stay fictional. Real Dhaka shop signs and brand names may appear when a depiction note exists; do not defame them, and do not commit logo artwork without a licence note (ADR-009, Geo request G8). `[TV-LEGAL]` `[TV-GEO]`
 
 ## 1. Principles
 - Every block has one "story prop" cluster (a poster wall, a signboard, a radio).
 - Props evolve by chapter (e.g., SNG banners multiply in Act II; hand-painted counter-posters appear in Act III).
-- Texts are Bangla-first, with English mixed in authentically. Use correct Bangla script rendering (shaping engine requirement: HarfBuzz-class support; see open questions).
+- Texts are Bangla-first, with English mixed in authentically. Godot's TextServer on the pinned 4.7.x build must shape Bangla conjuncts. Verify that on the M2 Air and on the Windows export. Do not add a paid shaping library. The localisation pipeline itself is still an open question in `docs/missions/00-mission-framework.md`.
 
 ## 2. Prop & signage catalogue
 | ID | Prop | Details | Story use |

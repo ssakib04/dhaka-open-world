@@ -15,8 +15,9 @@
 | CHAP-10 | Epilogue | III | Free roam | Epilogue sequences | Ending-specific world state |
 
 ## 2. Gating rules
-- **Hard gates (story flags):** next chapter's main mission requires previous chapter's `FLAG_Mxxx_DONE`.
-- **Soft gates (open roam):** All four areas physically accessible after CHAP-03 (no invisible walls). Before then, "soft barriers": traffic closures, fiction-appropriate cordons (road repair, VIP movement — generic), and NPC advice ("Agargaon ekhon jaben na, shob offer-er gari").
+- **Milestone 2 exception:** the first playable build does not open this chain. It runs the compressed Mirpur 10 mission in `data/missions/M-004.json` from `FLAG_NEW_GAME`, inside a 0.5 km × 0.5 km core. Pallabi, Mirpur 11, Agargaon, and the metro corridor stay out of that build. See `docs/missions/04-milestone-2-slice.md`.
+- **Hard gates (story flags), full arc:** next chapter's main mission requires previous chapter's `FLAG_Mxxx_DONE`.
+- **Soft gates (open roam), full arc:** All four areas physically accessible after CHAP-03 (no invisible walls). Before then, "soft barriers": traffic closures, fiction-appropriate cordons (road repair, VIP movement — generic), and NPC advice ("Agargaon ekhon jaben na, shob offer-er gari").
 - **Standing gates:** Some side content requires `VAR_STANDING_<area>` ≥ threshold. Example: Rahela's rebuilt stall (≥ 60).
 - **Time gates:** Some missions are time-of-day/season locked (M-009 requires monsoon world-state; scheduled by story, not real time).
 - **Economy gates:** Vehicle upgrades (CNG, rickshaw) in garage side-activity, not required for main path.
@@ -30,7 +31,7 @@
 | ID | Event | Trigger | Effect | Systems |
 |----|-------|---------|--------|---------|
 | NE-001 | Load-shedding block | Schedule per area, evenings; forced in M-002, M-010 | Lights off, generators on, shops candle-lit, crowd thins, stealth easier | Power-state per area, lighting, audio, NPC schedules |
-| NE-002 | Monsoon waterlogging | Weather system, forced in M-009 | Road graph changes, rickshaw wading, low-lying lanes blocked, vendor shift | Weather, dynamic nav-mesh, water volumes |
+| NE-002 | Monsoon waterlogging | Weather system, forced in M-009 | Road graph changes, rickshaw wading, low-lying lanes blocked, vendor shift | Weather, `IWorldQuery` / RoadGraph, Godot navigation near the player, water volumes. Not in Milestone 2. |
 | NE-003 | VIP movement road closure | Random daytime | Roads closed; huge jam; NPCs complain | Traffic, police, dynamic closures (generic; no real persons) |
 | NE-004 | Chand Raat market surge | Seasonal (festival calendar) | Dense crowd, henna stalls, music `[TV-LANG]` | Crowd density, ambient audio, time-of-year |
 | NE-005 | Pohela Boishakh morning | Seasonal | Processions, panta-ilish culture `[TV-LANG]`, face-paint, fairs | Crowd, ambient props, outfit variants |

@@ -1,6 +1,6 @@
 # 02 — Characters
 
-All characters are fictional. IDs are stable; engineers should key VO, animation sets, and schedules on `CH-###`.
+All characters are fictional. Content ids `CH-###` are stable in mission JSON. A spawned actor's runtime id is a `DowId` from `INpc` / `IVehicleFactory`, not this string. Mission data does not name Godot nodes.
 Speech notes: Bangla in Roman transliteration + Bangla script for key lines. `[TV-LANG]` = needs native-speaker review. Code-switching (Bangla↔English) is intentional and realistic.
 
 ## 1. Playable
@@ -128,4 +128,4 @@ Speech notes: Bangla in Roman transliteration + Bangla script for key lines. `[T
 ## 6. Casting/VO notes
 - Record primary VO in Bangla (standard colloquial with Dhaka urban inflection); allow regional accents for migrants (Chattogram, Sylhet, Noakhali, Barisal, Rangpur) *without caricature*. `[TV-LANG]`
 - English lines: natural code-switch, not translated duplicates.
-- Crowd barks: minimum 40 per archetype in Bangla; no slurs; no real brands.
+- Crowd barks: minimum 40 per archetype in Bangla; no slurs. Real shop and brand names may be mentioned factually. Do not insult a real brand, person, or party.

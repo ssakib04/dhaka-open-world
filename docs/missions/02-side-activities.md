@@ -1,6 +1,6 @@
 # 02 — Side Activities (citywide, repeatable)
 
-Ten side activities (SA-001…SA-010). All are designed to be *systemic* (reusable in any neighbourhood) and to reinforce the pillars (mobility, community, rooftops, adda, markets). Neighbourhood-specific placements are in `docs/missions/03-neighbourhood-activities.md`. Reward values are placeholders (৳ BDT). `[TV-GEO]`/`[TV-LANG]` tags per the convention in `docs/story/00-overview-and-pillars.md`.
+Ten side activities (SA-001…SA-010) for the full city. Milestone 2 keeps `SA-002` and a CNG-only `SA-008` inside the Mirpur 10 core (`docs/missions/04-milestone-2-slice.md`). Neighbourhood placements are in `docs/missions/03-neighbourhood-activities.md`. Reward values are placeholders (৳ BDT). `[TV-GEO]`/`[TV-LANG]` tags follow `docs/story/00-overview-and-pillars.md`.
 
 Common fields: **Unlock**, **Loop**, **Scoring**, **Rewards**, **Fail**, **Systems needed**.
 
@@ -80,7 +80,7 @@ Common fields: **Unlock**, **Loop**, **Scoring**, **Rewards**, **Fail**, **Syste
 - **Rewards:** Standing (AGA/MIR10/PAL), cosmetic (commuter bag), unlock metro shortcuts.
 - **Fail:** none (soft).
 - **Systems needed:** `transit.metro`, `npc.crowd`, `npc.dialogue`, `ui.dialogue`, `audio.ambient`.
-- **Note:** `[TV-GEO]` station facilities and ticketing details; fictional livery/branding.
+- **Note:** `[TV-GEO]` station facilities and ticketing details. Real operator names need a depiction note and a licence note before logo art (ADR-009). Deferred past Milestone 2.
 
 ## SA-010 — Street Food Crawl (খাবার): fuchka, jhalmuri, chotpoti & more
 - **Unlock:** after M-002.
@@ -105,14 +105,6 @@ Common fields: **Unlock**, **Loop**, **Scoring**, **Rewards**, **Fail**, **Syste
 | SA-009 | Metro Rush | M-006 | Transit, crowd | 1 |
 | SA-010 | Street Food Crawl | M-002 | Economy, minigame | 1 |
 
-## Data stub (side activity)
-```yaml
-id: SA-003
-type: side
-title: { en: "Rooftop Cricket", bn: "ছাদে ক্রিকেট" }
-unlock: { all: [ { flag: FLAG_M003_DONE } ] }
-repeatable: true
-cooldown_min: 10
-rewards: { cash_bdt: [100, 400], standing: [ { area: any, delta: 2 } ] }
-systems_needed: [ minigame.cricket, traversal.rooftop, npc.crowd ]
-```
+## Milestone 2 data
+
+`SA-002` and a compressed `SA-008` (CNG only, inside the Mirpur 10 core) are JSON in `data/missions/`. The other side activities stay prose until a later milestone. See `docs/missions/04-milestone-2-slice.md`. There is no YAML authoring copy.

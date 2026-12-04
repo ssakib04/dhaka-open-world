@@ -1,6 +1,6 @@
 # 01 — Storyline: "The Water Ledger"
 
-> Fully original. Fictional organisations only. Real places are used as setting types; `[TV-GEO]` marks details to verify.
+> Fully original plot and cast. Antagonist organisations are fictional. Real Dhaka landmarks and brands may be used by name when verified; they are not villains. `[TV-GEO]` marks details the Geo Researcher still has to check. The Milestone 2 playable cut is only the Mirpur 10 core (`docs/missions/04-milestone-2-slice.md`).
 
 ## 1. Premise
 Every monsoon, the low-lying lanes between **Pallabi, Mirpur 10/11 and Agargaon** flood knee-deep. Residents blame the rain, the canals, "the system". **Nila Haque** (ex-dispatcher of a CNG garage) and **Imran Sheikh** (rickshaw mechanic, rooftop kite champion) find a drowned file box on a rooftop-adjacent storeroom: pages of the **Water Ledger (the *Khata*)**, a ledger showing that a fictional **Drainage Revitalisation Fund** was routed into rented pumps, blocked-then-"cleared" drains, and construction contracts held by **Shurjo Nagar Group (SNG)**. The people who benefit from flooding need it to continue.

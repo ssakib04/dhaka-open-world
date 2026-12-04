@@ -1,8 +1,10 @@
 # 01 — Main Mission Concepts (Mirpur 10/11, Pallabi, Agargaon)
 
-Ten main missions (M-001…M-010) covering Acts I–III of "The Water Ledger" (see `docs/story/01-storyline.md`). Location IDs (`L-###`) are defined in `docs/missions/03-neighbourhood-activities.md`. Real-world landmark *types* are used; any real-specific claim is tagged `[TV-GEO]` = **TO VERIFY with DOW Geo Researcher**. All cash values are design placeholders (৳ BDT).
+Ten main missions (M-001…M-010) covering Acts I–III of "The Water Ledger" (see `docs/story/01-storyline.md`). Location IDs (`L-###`) are defined in `docs/missions/03-neighbourhood-activities.md`. Real landmarks may be named after `[TV-GEO]` checks. All cash values are design placeholders (৳ BDT).
 
-Legend — Difficulty 1–5. "Systems needed" uses the taxonomy in `docs/missions/00-mission-framework.md` §12.
+This file is the full arc. Milestone 2 does not play it. The playable subset, the deferred list, and the rescope of M-004 and M-005 are in `docs/missions/04-milestone-2-slice.md`. Runtime JSON for that subset is in `data/missions/`.
+
+Legend — Difficulty 1–5. "Systems needed" uses the taxonomy in `docs/missions/00-mission-framework.md` §12. Godot navigation and `IWorldQuery` cover movement queries. Mission JSON does not reference a navmesh.
 
 ## Mission index
 | ID | Title (en / bn) | Act / Chapter | Area | Playable | Core verbs | Diff |
@@ -65,7 +67,7 @@ Citywide placeholder slots (not designed here): **M-011…M-014** (Act II expans
 - **Fail:** `ITEM_DAMAGED` (<30% → pages smudged, lose 1 key page; reduces later options), `DETECTED` (restart stage), `PLAYER_DOWN` (fall; retry checkpoint).
 - **Rewards:** ৳0 (story), Standing MIR11 +5; unlock Imran switch, rooftop traversal, safehouse L-022; `FLAG_M003_DONE`, `VAR_LEDGER_PAGES` (set 12 – smudge count).
 - **Systems needed:** `traversal.rooftop` (jump/climb/vault, ledge animation set), `stealth`, `npc.dialogue`, `ai.follow_tail` (rooftop-aware pathing for chasers), `audio.ambient`, `power.loadshedding`, `item.condition` (dryness meter), `camera.chase_traversal`, `save.checkpoint`.
-- **Notes:** Rooftop collision/navmesh is a major risk; propose authored rooftop "route graph" + free-roam fallback. `[TV-GEO]` building height/clustering in Mirpur 11 residential area; fictional composite acceptable.
+- **Notes:** Rooftop movement needs an authored route graph plus Godot navigation near the player. This mission is outside the Milestone 2 core and is deferred (`docs/missions/04-milestone-2-slice.md`). `[TV-GEO]` building height and clustering in Mirpur 11; a composite is acceptable if labelled.
 
 ## M-004 — Adda (আড্ডা)
 - **Type/Chapter:** main / CHAP-03. **Area:** AREA-MIR10. **Characters:** CH-003, CH-001, CH-002, CH-005 (via radio), CH-006 (phone cameo), CH-008 (customer).
@@ -137,7 +139,7 @@ Citywide placeholder slots (not designed here): **M-011…M-014** (Act II expans
 - **Fail:** `TARGET_LOST`, `DETECTED` (convoy speeds up → chase variant), `PLAYER_DOWN`.
 - **Rewards:** ৳700; Standing CORR +10, PAL/MIR10 +5 (if redirected); unlock night mobility bonus; `FLAG_M008_DONE`.
 - **Systems needed:** `vehicle.rickshaw`, `vehicle.van`, `vehicle.truck` (AI convoy), `vehicle.cng`, `ai.follow_tail` (vehicle), `traffic.ai` (night), `weather.rain` (drizzle), `time.tod` (night), `pks.heat`, `police.heat`, `npc.dialogue` (phone), `physics.vehicle_collision` (light), `destruction.light` (barriers), `minigame.blockade_setup`, `audio.ambient`.
-- **Notes:** Elevated rail pillars create linear, rainy, reflective environment: strong visual set piece. `[TV-GEO]` current alignment of the metro line along Mirpur Road/Begum Rokeya Sarani; use fictional depot location. Avoid depicting actual metro-operator branding; use fictional livery if trains appear.
+- **Notes:** Elevated rail pillars create a linear, rainy, reflective set piece. `[TV-GEO]` current alignment of the metro line along Mirpur Road/Begum Rokeya Sarani. The SNG depot stays fictional. Real metro livery is allowed with a depiction note and a licence note for logos (ADR-009). This mission is deferred past Milestone 2.
 
 ## M-009 — Flood Tide (জোয়ার)
 - **Type/Chapter:** main / CHAP-08. **Area:** all four. **Characters:** all allies; CH-009 (coordinator), CH-012, CH-003, CH-004 (conditional), CH-021 (conditional defect).
@@ -179,19 +181,9 @@ M-001 → M-002 → M-003 → M-004 → M-005 → M-006 → M-007 → M-008 → 
 ```
 Side content (SA-xxx) unlocks progressively; see `docs/missions/02-side-activities.md`.
 
-## Mission data stubs (for the framework, one per mission)
-```yaml
-- { id: M-001, chapter: CHAP-01, area: AREA-PAL,   prerequisites: { all: [ { flag: FLAG_NEW_GAME } ] },     rewards: { cash_bdt: 600, flags_set: [FLAG_M001_DONE] } }
-- { id: M-002, chapter: CHAP-02, area: AREA-MIR11, prerequisites: { all: [ { flag: FLAG_M001_DONE } ] },    rewards: { cash_bdt: 300, flags_set: [FLAG_M002_DONE] } }
-- { id: M-003, chapter: CHAP-02, area: AREA-MIR11, prerequisites: { all: [ { flag: FLAG_M002_DONE } ] },    rewards: { flags_set: [FLAG_M003_DONE] } }
-- { id: M-004, chapter: CHAP-03, area: AREA-MIR10, prerequisites: { all: [ { flag: FLAG_M003_DONE } ] },    rewards: { flags_set: [FLAG_M004_DONE] } }
-- { id: M-005, chapter: CHAP-03, area: AREA-MIR10, prerequisites: { all: [ { flag: FLAG_M004_DONE } ] },    rewards: { cash_bdt: 800, flags_set: [FLAG_M005_DONE] } }
-- { id: M-006, chapter: CHAP-04, area: AREA-AGA,   prerequisites: { all: [ { flag: FLAG_M005_DONE } ] },    rewards: { cash_bdt: 500, flags_set: [FLAG_M006_DONE] } }
-- { id: M-007, chapter: CHAP-05, area: AREA-AGA,   prerequisites: { all: [ { flag: FLAG_M006_DONE } ] },    rewards: { cash_bdt: 400, flags_set: [FLAG_M007_DONE] } }
-- { id: M-008, chapter: CHAP-06, area: AREA-CORR,  prerequisites: { all: [ { flag: FLAG_M007_DONE } ] },    rewards: { cash_bdt: 700, flags_set: [FLAG_M008_DONE] } }
-- { id: M-009, chapter: CHAP-08, area: AREA-MIR10, prerequisites: { all: [ { flag: FLAG_M008_DONE } ] },    rewards: { flags_set: [FLAG_M009_DONE] } }   # note: placeholders M-011..14 may gate this later
-- { id: M-010, chapter: CHAP-09, area: AREA-MIR10, prerequisites: { all: [ { flag: FLAG_M009_DONE } ] },    rewards: { flags_set: [FLAG_M010_DONE] } }
-```
+## Full-arc prerequisites (not the Milestone 2 files)
+
+The chain above is the full game. `data/missions/M-004.json` does **not** wait on `FLAG_M003_DONE`. Milestone 2 starts it from `FLAG_NEW_GAME`, because M-001 through M-003 are outside the 0.5 km core. When those missions are built, the prerequisite in that JSON changes back to `FLAG_M003_DONE` and `schema_version` bumps if the change is breaking. Deferred missions are not serialized.
 
 ## Systems-needed rollup (for engineers)
 | System | Missions | Priority |

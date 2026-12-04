@@ -29,7 +29,7 @@ Use this at design review, VO review, art review, and QA. Each item is pass/fail
 - [ ] Prices and portion sizes plausible `[TV-GEO]` (no real prices committed without verification).
 - [ ] No "weird food" mocking. Food is love, not a punchline.
 - [ ] Halal/vegetarian context respected in vendor design.
-- [ ] Fictional brand replacements for sodas, snacks, mobile operators, ride apps, banks.
+- [ ] Real brands may be named and shown accurately (ADR-009). No defamation. Logo art needs a licence note. Fictional names remain for the antagonist's products and for any brand the team cannot clear.
 
 ## D. Class, work, gender
 - [ ] Rickshaw pullers, domestic workers, garment workers, tiffin runners depicted with dignity, agency and humour.
@@ -43,15 +43,15 @@ Use this at design review, VO review, art review, and QA. Each item is pass/fail
 
 ## E. Politics, law, institutions
 - [ ] No real politicians, parties, flags-as-villain markers, or real political events.
-- [ ] No real government agencies depicted as corrupt; use fictional agencies (DUWW) housed in fictional buildings; real landmark buildings only as exteriors/type references.
+- [ ] No real government agency is depicted as corrupt. DUWW and Jol Bhaban stay fictional. Real landmark buildings may be accurate exteriors once Geo verifies them; they are not gameplay targets for destruction or scandal.
 - [ ] National symbols (flag, anthem, martyr monuments, Language Movement and Liberation War memorials) treated with respect; not used as gameplay props to destroy.
 - [ ] No depiction of real hartal violence, real riots, or real tragedies (e.g., factory collapses, fires) as spectacles.
 - [ ] Police depiction mixed; police violence not glorified; crime shown with consequence.
 - [ ] Legal review of fictional names to avoid collisions with real companies (`SNG`, `PKS`, `DUWW`, `Radio Jhilmil`). `[TV-LEGAL]`
 
 ## F. Geography and landmarks
-- [ ] Real landmarks used only after verification (`[TV-GEO]`); distances, road names, station names, one-way systems, and building heights checked.
-- [ ] Do not misplace landmarks across neighbourhood boundaries (Mirpur 10/11 vs. Pallabi vs. Agargaon vs. Sher-e-Bangla Nagar); use "inspired-by" label if composited.
+- [ ] Real landmarks may be used by their real names after `[TV-GEO]` verification of position, distances, road names, station names, one-way systems, and building heights. Milestone 2 only places landmarks inside the 0.5 km × 0.5 km Mirpur 10 core.
+- [ ] Do not misplace landmarks across neighbourhood boundaries (Mirpur 10/11 vs. Pallabi vs. Agargaon vs. Sher-e-Bangla Nagar). If a block is a composite, label it as one.
 - [ ] Street signage in Bangla; transliteration choices consistent (single glossary).
 - [ ] Metro line, station names and opening state per game-timeline decision (present-day vs. fictional alternate) — decision by Chief Architect/Geo Researcher.
 

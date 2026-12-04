@@ -1,6 +1,8 @@
 # 03 — Neighbourhood Activities: Mirpur 10/11, Pallabi, Agargaon
 
-Starting slice of the world. **Real-world accuracy policy:** Real places are used as *landmark types* with a "real-world basis" note. Anything not certain is tagged **`TO VERIFY with DOW Geo Researcher`** (`[TV-GEO]`). Nothing here fixes coordinates, distances, road names, or opening state; the Geo Researcher/Chief Architect set them. Buildings of agencies and businesses are **fictional**.
+Full first-area catalogue. **Milestone 2 uses only locations the Geo Researcher places inside the 0.5 km × 0.5 km core around the Mirpur 10 circle** (ARCHITECTURE.md §6). Candidates in that core are `L-010` through `L-018`. Pallabi, Mirpur 11, Agargaon, and the metro corridor are later.
+
+**Real-world accuracy:** real landmarks and brands may be named (ADR-009). Anything not surveyed is `[TV-GEO]`. This document does not invent coordinates. The frame is ADR-007 ENU metres, origin proposed at the Mirpur 10 roundabout, exact lat/lon from Geo deliverable G1. Antagonist buildings (Jol Bhaban, the SNG depot, Radio Jhilmil) stay fictional. Real agencies are not shown as corrupt.
 
 ## 1. Areas
 | Area ID | Name | Character | Story role |
@@ -34,7 +36,7 @@ Starting slice of the world. **Real-world accuracy policy:** Real places are use
 | L-015 | Radio Jhilmil studio | MIR10 | studio | Fictional (upper-floor commercial building) | Fictional |
 | L-016 | PKS rickshaw/legguna stand | MIR10 | junction | Fictional organisation at a generic stand | Fictional |
 | L-017 | Shaheen's Power & Pump workshop | MIR10 | garage | Generic | Fictional |
-| L-018 | Coaching-centre cluster | MIR10 | coaching_cluster | Real urban pattern; do not name real centres | TO VERIFY with DOW Geo Researcher |
+| L-018 | Coaching-centre cluster | MIR10 | coaching_cluster | Real centres may be named if they sit in the core and a depiction note exists; do not defame them | TO VERIFY with DOW Geo Researcher |
 | L-020 | Mirpur 11 bazaar | MIR11 | bazaar | Real market area `[TV-GEO]` | TO VERIFY with DOW Geo Researcher |
 | L-021 | Mirpur 11 metro station | MIR11 | metro_station | Real station on line `[TV-GEO]` | TO VERIFY with DOW Geo Researcher |
 | L-022 | Sheikh Rickshaw Works (Imran's garage) | MIR11 | garage | Generic; fictional | Fictional |
@@ -154,19 +156,12 @@ Note: A "TO VERIFY" label on a *real* entry means the existence/position/status 
 | `VAR_STANDING_AGA` | 0–100 | 20: market help (M-007); 40: office insiders |
 | `VAR_STANDING_CORR` | 0–100 | rickshaw-van blockade strength (M-008) |
 
-## 6. Neighbourhood activity data stub
-```yaml
-id: NA-MIR11-01
-type: side
-area: AREA-MIR11
-location: L-022
-title: { en: "Rickshaw Art Workshop", bn: "রিকশা আর্ট ওয়ার্কশপ" }
-unlock: { all: [ { flag: FLAG_M003_DONE } ] }
-systems_needed: [ ui.customisation, vehicle.rickshaw, economy ]
-```
+## 6. What is serialized
+
+Neighbourhood activities outside the Milestone 2 slice are not JSON yet. The Mirpur 11 rickshaw-art workshop (`NA-MIR11-01`) waits on M-003, which is deferred. The slice files are `data/missions/M-004.json`, `SA-002.json`, and `SA-008.json`.
 
 ## 7. Open questions (area-specific)
-1. Does the world model present-day Dhaka (metro operating) or a fictionalised timeline? (Chief Architect/Geo Researcher)
-2. Scale: area extents and transitions between Pallabi–Mirpur 10–Agargaon (compressed vs 1:1)? (Chief Architect)
-3. Verify real names/positions for: Mirpur 10 circle, Taltola market, Kazipara/Shewrapara junctions, metro stations, footbridges, CNG stations, Pallabi flyover. (Geo Researcher)
-4. Real government buildings: allowed as background only; confirm legal stance. (Producer/Legal)
+1. Does the world model present-day Dhaka (metro operating) or a fictionalised timeline? Still open. The architecture docs do not decide it. Milestone 2 does not board a train either way; the Mirpur 10 station may be visible if it falls inside the core. `[TV-GEO]`
+2. **M2 scale is stated** (Proposed, ARCHITECTURE.md §6): dense core 0.5 km × 0.5 km around the Mirpur 10 circle, streamed area about 1 km², tiles 256 m. Compression versus 1:1 for the full Pallabi–Agargaon span is still open and is not needed for Milestone 2.
+3. Verify real names and positions for the Mirpur 10 circle, Taltola, Kazipara, Shewrapara, metro stations, footbridges, CNG stations, and the Pallabi flyover. (Geo Researcher, G1–G8.) Which of `L-010`–`L-018` actually sit inside the 0.5 km square is the Milestone 2 question.
+4. Real government buildings may be accurate landmarks (ADR-009). They are not the corrupt institution. DUWW stays fictional. Depiction notes and imagery licences are still required.

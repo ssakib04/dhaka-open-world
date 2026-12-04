@@ -1,7 +1,8 @@
 # 00 — Overview and Pillars
 
-> Status: DRAFT v0.1 (Story & Mission Designer). Owner: `docs/story/`. Engine-agnostic.
-> Quality bar: scale, polish and density comparable to top-tier open-world games. **Nothing** here is derived from any existing game's story, characters, or world. The identity below is original and Dhaka-first.
+> Status: DRAFT v0.2 (Story & Mission Designer). Docs: `docs/story/`, `docs/missions/`. Data: `data/missions/`.
+> Engine: Godot 4.7.x, Owner-approved pending spike S-0 (ADR-001 on architecture commit `57b2845`). Mission logic is engine-free in `libs/dow_mission`. Godot glue is `game/modules/mission` (`IMissionHost`). This folder does not contain engine code.
+> Quality bar: scale, polish and density comparable to top-tier open-world games. **Nothing** here is derived from any existing game's story, characters, or world. The identity below is original and Dhaka-first. Milestone 2 is a smaller slice: see `docs/missions/04-milestone-2-slice.md`.
 
 ## 1. Working title
 **MOHOLLA** (মহল্লা — "neighbourhood") — working title only. Alternates: *Shohor Jaal* (The City's Web), *Jol-Jam* (Water-Jam), *Bhir* (The Crowd).
@@ -16,7 +17,7 @@ Dhaka is a city that runs on improvisation: rickshaws threading gridlock, tea-st
 3. **Mohollar Dol (the Neighbourhood Crew).** Power comes from community: tea-stall owners, rickshaw pullers, shopkeepers, students, retired clerks. Reputation is earned per neighbourhood.
 4. **Layered Vertical City.** Street level, rickshaw lanes, rooftops, elevated metro, underpasses, canals. Verticality is a first-class traversal and storytelling space.
 5. **Authentic, Warm, and Funny.** Dhaka humour (dry, teasing, self-deprecating), Bangla/English code-switching, regional dialects respected, no poverty-porn.
-6. **Original Identity.** Fictional organisations, fictional brands, fictional agencies; real *landmark types* are used as setting scaffolding with a verification process (see `docs/story/05-cultural-authenticity-checklist.md` and the TO VERIFY tag convention).
+6. **Original Identity.** The plot, cast, and antagonist organisations are fictional. Real Dhaka landmarks and brands may appear when that helps the city read as itself (Owner decision, ADR-009): depicted accurately, not defamed, and with a licence note before any logo artwork. The checklist is `docs/story/05-cultural-authenticity-checklist.md`. Uncertain geography stays `[TV-GEO]`.
 
 ## 4. Tone
 - **Overall:** grounded, humane, wry, tense when it counts. Think "social thriller with comedy of manners", not pulp.
@@ -47,7 +48,8 @@ Dhaka is a city that runs on improvisation: rickshaws threading gridlock, tea-st
 
 ## 7. Original identity statement (for legal/IP review)
 - Fictional entities: *Shurjo Nagar Group (SNG)*, *Pathkoli Samity (PKS)*, *Directorate of Urban Water Works (DUWW)* and its *Jol Bhaban* HQ, *Radio Jhilmil FM*, *Metro Patrol* (generic police stand-in), *Apon Pump & Power Ltd*.
-- All characters are fictional; any resemblance to real persons is unintentional. No real politicians, parties, or real businesses are depicted. Real landmarks appear only as **locations/types** (e.g., a circular road junction, a metro station, a kitchen market). Real brands are replaced by fictional equivalents (see `docs/story/04-environmental-storytelling.md`).
+- All characters are fictional; any resemblance to real persons is unintentional. No real politicians or parties are depicted, and no real person, party, or brand is the villain or shown in a defamatory way.
+- Real landmarks (the Mirpur 10 circle, metro stations, markets, footbridges) may be named and placed once the Geo Researcher verifies them. Real shop and brand names may appear on signage and in dialogue on the same terms. Antagonist companies, the corrupt agency, and the radio station stay fictional so the crime plot does not land on a real organisation. See `docs/story/04-environmental-storytelling.md`.
 - No story beats, character archetypes-by-name, or mission structures are lifted from other games; mission archetypes are generic (chase, stealth, escort, social).
 
 ## 8. Document map
@@ -60,6 +62,8 @@ Dhaka is a city that runs on improvisation: rickshaws threading gridlock, tea-st
 - `docs/missions/01-main-mission-concepts.md` — M-001…M-010 (Mirpur 10/11, Pallabi, Agargaon)
 - `docs/missions/02-side-activities.md` — SA-001…SA-010
 - `docs/missions/03-neighbourhood-activities.md` — locations (L-xxx), NPC placement, hooks
+- `docs/missions/04-milestone-2-slice.md` — playable Mirpur 10 core subset and budgets
+- `data/missions/` — JSON for that subset (`M-004`, `SA-002`, `SA-008`)
 
 ## 9. ID conventions
 | Prefix | Meaning | Example |

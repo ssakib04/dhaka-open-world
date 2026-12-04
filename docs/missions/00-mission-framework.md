@@ -1,6 +1,8 @@
 # 00 — Mission Framework
 
-Engine-agnostic. No engine is assumed (Chief Architect decision pending; see Open Questions). Data is described in **YAML** (authoring) with an equivalent **JSON Schema** (validation/runtime).
+Godot 4.7.x is the engine (ADR-001, Owner-approved pending spike S-0, architecture commit `57b2845`). These files do not depend on Godot types. `libs/dow_mission` (C++20, no `godot` headers) reads the JSON and exposes `IMissionHost`. `game/modules/mission` is the GDScript adapter and is not part of this change. Mission data must not spawn nodes. Scripted people and vehicles are requests through `INpc` / `IVehicleFactory` with `scripted=true` (INTEGRATION_GUIDELINES §4).
+
+No mission schema is committed under `data/schemas/` on that architecture commit. The JSON Schema in §9 is the one `data/missions/` uses until the Architect adds `data/schemas/mission.v0.schema.json`. Global file rules that *are* already stated: UTF-8 JSON, `schema_version` semver, `generator` `{tool, version, git_sha}`, 2-space indent, sorted keys (INTEGRATION_GUIDELINES §2, `docs/architecture/coding-standards.md`).
 
 ## 1. Mission types
 | Type | Code | Description | Typical systems |
@@ -93,59 +95,11 @@ Rather than a single "wanted" star meter:
 - Heat sources: collateral, trespass, fights, speeding with witnesses.
 - Reduction: change vehicle/clothes, go to safehouse, pay fines (small), tea-stall gossip, wait.
 
-## 9. Data schema (YAML)
-```yaml
-# mission.schema.example.yaml — authoring format
-schema_version: "0.1"
-id: M-000
-title:
-  en: "Sample Mission"
-  bn: "নমুনা মিশন"
-type: main            # main | sub | side | event | gig
-chapter: CHAP-01
-area: AREA-PAL        # AREA-PAL | AREA-MIR10 | AREA-MIR11 | AREA-AGA | AREA-CORR
-characters: [CH-001]
-tags: [tutorial, driving]
-difficulty_rating: 1  # 1-5
-skill_tags: [driving, navigation]
-prerequisites:
-  all:
-    - { flag: FLAG_NEW_GAME }
-    - { standing: { area: AREA-PAL, gte: 0 } }
-world_state:
-  time_of_day: { from: "06:00", to: "09:00", mode: forced }   # forced | allowed
-  weather: { allowed: [clear, overcast], mode: allowed }
-  power_state: { AREA-PAL: on }
-  traffic_density: heavy
-start:
-  trigger: walk_into_marker
-  location: L-001
-systems_needed: [vehicle.cng, traffic.ai, npc.pedestrian, ui.waypoint, audio.radio]
-stages:
-  - id: S1
-    title: { en: "Pick up the CNG" }
-    checkpoint: true
-    objectives:
-      mode: sequence            # sequence | all | any
-      items:
-        - { id: O1, type: goto, target: L-001, text: { en: "Go to the garage" } }
-        - { id: O2, type: drive, vehicle: cng, target: L-010, time_limit_s: 420,
-            text: { en: "Deliver the part to Mirpur 10" } }
-    triggers:
-      - { on: objective_complete, ref: O2, do: [ { set_flag: FLAG_M000_S1 } ] }
-    fail_conditions:
-      - { type: TIME_OUT, after_s: 420, result: soft_fail, effect: { reward_mult: 0.5 } }
-choices: []
-rewards:
-  cash_bdt: 500
-  standing: [ { area: AREA-PAL, delta: 5 } ]
-  items: []
-  unlocks: [ mechanic.fare_system ]
-  flags_set: [ FLAG_M000_DONE ]
-replay: { allowed: true, mode: flashback }
-localization_keys: { prefix: "m000" }
-notes: "Design notes for engineers (not shipped)."
-```
+## 9. Data schema (JSON)
+
+Authoring format is JSON, not YAML. The Milestone 2 files under `data/missions/` are the worked example (`M-004.json`, `SA-002.json`, `SA-008.json`). A mission object has the fields in §9.1. Keys are sorted at every level when written to disk. `schema_version` is semver (`0.1.0`). `generator.git_sha` on those files is the architecture commit this data was aligned to, not a content hash of the mission file.
+
+Content ids (`M-###`, `SA-###`, `CH-###`, `L-###`, `FLAG_*`) stay strings in this schema. Sim entities created at runtime get a `DowId` (`uint64`) from the factory that spawns them. This data does not invent those integers. Positions are location ids. ENU metres (ADR-007) are filled only after the Geo Researcher publishes the Mirpur 10 anchor; until then coordinates are omitted rather than guessed.
 
 ### 9.1 JSON Schema (condensed, draft 2020-12)
 ```json
@@ -153,9 +107,18 @@ notes: "Design notes for engineers (not shipped)."
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dow/mission.schema.json",
   "type": "object",
-  "required": ["schema_version", "id", "title", "type", "chapter", "area", "stages", "rewards"],
+  "required": ["schema_version", "generator", "id", "title", "type", "chapter", "area", "stages", "rewards"],
   "properties": {
-    "schema_version": { "type": "string" },
+    "schema_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "generator": {
+      "type": "object",
+      "required": ["tool", "version", "git_sha"],
+      "properties": {
+        "tool": { "type": "string" },
+        "version": { "type": "string" },
+        "git_sha": { "type": "string" }
+      }
+    },
     "id": { "type": "string", "pattern": "^(M|SM|SA|NE)-[0-9]{3}$" },
     "title": { "$ref": "#/$defs/i18n" },
     "type": { "enum": ["main", "sub", "side", "event", "gig"] },
@@ -220,41 +183,71 @@ notes: "Design notes for engineers (not shipped)."
 }
 ```
 
-## 10. Character and location data (companion schemas, short form)
-```yaml
-# character
-id: CH-003
-name: { en: "Rahela Khatun (Rahela Apa)", bn: "রহেলা খাতুন (রহেলা আপা)" }
-faction: FAC-MD
-home_area: AREA-MIR10
-schedule:
-  - { from: "05:30", to: "22:00", location: L-011, activity: run_tea_stall }
-barks_set: bark.rahela
-voice: { language: bn, accents: [dhaka], vo_bank: vo_ch003 }
-```
-```yaml
-# location
-id: L-011
-name: { en: "Apa'r Cha (tea stall)", bn: "আপার চা" }
-area: AREA-MIR10
-type: tea_stall              # type taxonomy in docs/missions/03-neighbourhood-activities.md
-real_world_basis: "type only (generic neighbourhood tea stall)"
-geo: { frame: DOW_LOCAL, x: null, y: null, z: null, lat: null, lon: null, verified: false }
-verified: "TO VERIFY with DOW Geo Researcher"
-```
-**Coordinates:** use the Chief Architect's map frame. Until defined, `geo.frame` is `DOW_LOCAL` and values are `null`; `lat/lon` (WGS84) optional for reference. `verified` boolean must be true before level lock.
+## 10. Character and location data (companion notes, not a separate schema yet)
 
-## 11. Naming/versioning rules
-- IDs immutable; titles may change. `schema_version` bumped on breaking change.
-- Mission files: directory `data/missions/` (suggested; Chief Architect to confirm). Authoring example `data/missions/M-001.yaml`. If runtime JSON is accepted, those files use the same directory. Localisation keys `m001.s1.o1.text`.
-- Flags: `FLAG_<MISSIONID>_<EVENT>`; vars: `VAR_<NAME>`.
+Characters and locations are ids inside mission files. A later Architect schema can split them. Until then they are not separate JSON types. Sketch, for the Geo Researcher and NPC owner:
+
+```json
+{
+  "home_area": "AREA-MIR10",
+  "id": "CH-003",
+  "name": { "bn": "রহেলা খাতুন (রহেলা আপা)", "en": "Rahela Khatun (Rahela Apa)" },
+  "schedule": [{ "activity": "run_tea_stall", "from": "05:30", "location": "L-011", "to": "22:00" }]
+}
+```
+
+```json
+{
+  "area": "AREA-MIR10",
+  "id": "L-011",
+  "name": { "bn": "আপার চা", "en": "Apa'r Cha (tea stall)" },
+  "real_landmark": false,
+  "type": "tea_stall",
+  "verified": false
+}
+```
+
+`type` values are listed in `docs/missions/03-neighbourhood-activities.md`. `Apa'r Cha` is fictional. The Mirpur 10 circle (`L-010`) is a real landmark and may be named once verified.
+
+**Coordinates (ADR-007, Proposed):** source CRS WGS84. World CRS is a local ENU tangent plane in metres, float64 in data and libs. Proposed origin: the Mirpur 10 roundabout; exact lat/lon is Geo deliverable G1, not set in this repo. Axes in data: X = East, Y = North, Z = Up. Godot is Y-up and −Z-forward; only `DowCoord` converts. The playable area stays inside 8192 m of the origin, so a double-precision Godot build is not used. Tiles are 256 m (`INTEGRATION_GUIDELINES.md` §3.2). Mission JSON omits `x/y/z` until that anchor exists. `verified` must be true before a location is treated as locked.
+
+## 11. Naming and versioning
+- Content ids are immutable. Titles may change. A breaking schema change bumps `schema_version` major and needs an Architect review once the schema lives in `data/schemas/`.
+- Mission files: `data/missions/<id>.json`. Localisation key prefix is the id in lowercase (`m004.s1.o1.text`). No YAML files.
+- Flags: `FLAG_<MISSIONID>_<EVENT>`. Vars: `VAR_<NAME>`.
+- Runtime spawn ids are `DowId` values issued by Vehicle and NPC. Do not store engine node paths.
 
 ## 12. Systems taxonomy (used in "Systems needed")
-`vehicle.rickshaw`, `vehicle.cng`, `vehicle.bicycle`, `vehicle.motorbike`, `vehicle.van`, `vehicle.bus`, `vehicle.truck`, `traffic.ai`, `traffic.signals_and_gestures`, `npc.crowd`, `npc.schedule`, `npc.dialogue`, `npc.bark`, `police.heat`, `pks.heat`, `weather.rain`, `weather.waterlogging`, `time.tod`, `power.loadshedding`, `stealth`, `traversal.rooftop`, `traversal.onfoot_chase`, `economy.fare`, `ui.waypoint`, `ui.dialogue`, `audio.radio`, `audio.ambient`, `cutscene`, `physics.water`, `destruction.light`, `ai.follow_tail`, `save.checkpoint`, `mission.scripting`, `minigame.*`.
 
-## 13. Open questions for the framework
-1. Engine/runtime scripting language (affects trigger/action schema binding).
-2. Is mission data loaded from YAML at build time into binary, or JSON at runtime?
-3. Map coordinate frame, origin, scale (metres), and tile/streaming approach.
-4. Save-system format for flags/vars.
-5. Localisation pipeline and Bangla text-shaping support.
+Design tags, mapped onto the architecture modules. Milestone 2 may use only the tags named in `docs/missions/04-milestone-2-slice.md`.
+
+| Tag family | Who implements it | Milestone 2 |
+|---|---|---|
+| `vehicle.cng` | Vehicle, `IVehicleFactory` class id `cng` | The one drivable type, proposed here |
+| `vehicle.rickshaw`, `bicycle`, `motorbike`, `van`, `bus`, `truck` | Vehicle | Deferred |
+| `traffic.ai`, `traffic.signals_and_gestures` | Traffic, `ITrafficQuery` | Ambient CNGs only, inside the budgets |
+| `npc.*` | NPC, `INpc` / `ICrowdBudget` | Scripted cast inside the LOD caps |
+| `ui.*`, `save.checkpoint`, `cutscene` | Gameplay | Save section via `IDowSaveParticipant` |
+| `audio.*` | Audio, event bus | Listener only |
+| `weather.rain`, `weather.waterlogging`, `power.loadshedding`, `physics.water`, `traversal.rooftop`, `transit` | later milestones | Not in the M2 slice |
+| `mission.scripting` | `libs/dow_mission` | Engine-free stage machine |
+
+Full tag list for the later arc: `vehicle.rickshaw`, `vehicle.cng`, `vehicle.bicycle`, `vehicle.motorbike`, `vehicle.van`, `vehicle.bus`, `vehicle.truck`, `traffic.ai`, `traffic.signals_and_gestures`, `npc.crowd`, `npc.schedule`, `npc.dialogue`, `npc.bark`, `police.heat`, `pks.heat`, `weather.rain`, `weather.waterlogging`, `time.tod`, `power.loadshedding`, `stealth`, `traversal.rooftop`, `traversal.onfoot_chase`, `economy.fare`, `ui.waypoint`, `ui.dialogue`, `audio.radio`, `audio.ambient`, `cutscene`, `physics.water`, `destruction.light`, `ai.follow_tail`, `save.checkpoint`, `mission.scripting`, `minigame.*`.
+
+## 13. Questions the architecture docs settled, and what is still open
+
+Answered from `feature/architecture` commit `57b2845` (status in those ADRs is Proposed unless noted):
+
+1. **Engine.** Godot 4.7.x, native Metal on macOS, Forward+ or Mobile chosen at S-0. ADR-001 is accepted by the Owner pending that spike, not fully Accepted. Logic language for missions is C++20 in `libs/dow_mission`. GDScript in `game/modules/mission` is glue. UE5 is not the plan on this hardware (8 GB MacBook Air M2); it is only a later alternative if the Owner has ≥ 16 GB RAM or another PC.
+2. **Data format.** JSON with JSON Schema draft 2020-12. Not YAML, and not a binary blob. Every file carries `schema_version` and `generator`.
+3. **Data location.** `data/missions/`, owned by Story & Mission together with `libs/dow_mission/` and `game/modules/mission/`. `docs/missions/` is where these design notes live; the architecture ownership table names `docs/story/` and does not list `docs/missions/`.
+4. **Coordinates and scale.** ADR-007 ENU metres, origin proposed at the Mirpur 10 roundabout, exact lat/lon still G1. Milestone 2 dense core is 0.5 km × 0.5 km around that circle, inside a streamed area of about 1 km² (ARCHITECTURE.md §6). Tile size 256 m. Godot single precision is enough at this size.
+5. **Save container.** Gameplay owns `libs/dow_save` and `save.v0.schema.json` (INTEGRATION_GUIDELINES §3.5): a JSON `SaveSlot` of versioned sections. Mission will be one section. No engine pointers. Positions in ENU float64.
+
+Still open:
+
+1. The mission section's payload (which flags and vars round-trip) needs a contract with Gameplay. Not written here, because that schema is theirs.
+2. Bangla localisation pipeline, and proof that Godot 4.7 TextServer shapes conjuncts on the M2 Air and on the Windows export. No paid shaping service.
+3. Exact Godot patch, Forward+ versus Mobile, and whether S-0 passes. If S-0 fails, ADR-001 re-opens and this data stays engine-free either way.
+4. Whether `class_id` `cng` is the one Milestone 2 vehicle. Vehicle & Traffic has not published a spec. The slice proposes it.
+5. `[TV-GEO]` positions, `[TV-LANG]` lines, and `[TV-LEGAL]` name clearance.
