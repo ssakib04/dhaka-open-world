@@ -1,0 +1,14 @@
+{
+  "area_m": [500, 500],
+  "buildings": 600,
+  "statistical_pedestrians": 400,
+  "animated_pedestrians": 60,
+  "simulated_vehicles": 30,
+  "tile_m": 256,
+  "internal_resolution": [1280, 720],
+  "renderer": "forward_plus",
+  "lighting": "simple_directional",
+  "terrain": true,
+  "road_mesh": true,
+  "directional_light": true
+}
