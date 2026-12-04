@@ -1,117 +1,125 @@
 # Milestone 2 Task Breakdown
 
-Implementation waits until the Chief Architect selects an engine and publishes motor, input, and animation interfaces. [ADR-0002](../../TECHNICAL_DECISIONS.md) still says no engine is selected. These notes stay engine-neutral and do not add `Source/` or project files.
+Godot 4.7.x, ADR-001 Owner-approved pending spike S-0 (`feature/architecture` at `57b2845`). These notes do not add `game/`, `extensions/`, or `libs/` files. Implementation of those paths starts only after S-0 passes.
 
-The seated-control ruling is already reflected below. Gameplay builds on-foot control, interaction, and entry/exit. The driving controller and the vehicle camera hooks are the Vehicle engineer’s, and they start when `HandOverInput` is called. See `interaction-and-vehicle-flow.md`.
+Gameplay owns the InputMap and character movement. The driving controller and the vehicle camera hooks stay with Vehicle and start at `HandOverInput`. The sandbox actor is `DowSandboxVehicle`. See `interaction-and-vehicle-flow.md`.
 
-Sizing: **S** ≤ 0.5 day, **M** ≈ 1–2 days, **L** ≈ 3–4 days. Estimates assume the Architect interfaces already exist; they do not include engine bootstrap.
+Sizing: **S** ≤ 0.5 day, **M** ≈ 1–2 days, **L** ≈ 3–4 days. Estimates assume S-0 has passed and the Architect’s `DowCoord` exists. They do not include the spike itself.
+
+Budget for every playable step: MacBook Air M2, 8 GB unified RAM, the only machine; 30 fps at 1280×720 internal, upscaled, heat-soaked; game process ≤ 3 GB. Free tools only. Mac and Windows from the same project, no platform APIs outside `libs/dow_core/platform/`.
 
 ## Suggested order
 
 ```
-M2-0  Engine adapters (blocked on an engine ADR)
-  └─ M2-1  Game state machine
-       ├─ M2-2  On-foot input contexts + action state
-       │    ├─ M2-3  Character movement (walk/run/jump, slopes)
-       │    │    └─ M2-4  Animation hook-up (locomotion / jump)
-       │    └─ M2-5  Follow camera + collision
-       └─ M2-6  Interaction framework
-            └─ M2-7  Vehicle enter/exit handover
-                 └─ M2-8  Integration pass (pause, load snap, tuning data)
-M2-9  (parallel, after M2-1) Reserved stubs: inventory, progression, save payload
+M2-S0  Consume the S-0 spike outcome
+  └─ M2-0  Godot project skeleton and save bridge
+       └─ M2-1  Session autoload
+            ├─ M2-2  InputMap and action state
+            │    ├─ M2-3  CharacterBody3D movement
+            │    │    └─ M2-4  AnimationTree
+            │    └─ M2-5  SpringArm3D follow camera
+            └─ M2-6  Interaction framework
+                 └─ M2-7  Enter/exit with DowSandboxVehicle
+                      └─ M2-8  Integration pass
+M2-9  (parallel, after M2-1) Save section and stubs
 ```
 
-M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish prompts against a dummy interactable before vehicles exist. M2-7 uses the sandbox vehicle actor the Vehicle engineer will add. That actor implements `IVehicleEntry` and brings the driving controller and the vehicle camera hooks (Vehicle engineer `2f5008e1-7ae0-47ae-aa89-ba4393fdf5c2`). Gameplay does not replace that actor with one of its own.
+M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish against a dummy `IInteractable` before `DowSandboxVehicle` exists. M2-7 depends on Vehicle adding that actor. Gameplay does not replace it.
 
 ## Tasks
 
-### M2-0 — Bind Architect interfaces
+### M2-S0 — Consume the S-0 spike outcome
 
-- **Depends on:** An engine ADR, plus `IInput`, `ICharacterMotor`, `IAnimation`, `IPhysicsQuery`, `ITime` (and a data-asset convention). Do not start this task by picking an engine in the gameplay module.
-- **Work:** Create `Source/Player/` and `Source/Gameplay/` skeletons, adapters only, no gameplay policy. No driving controller and no vehicle camera in these skeletons.
-- **Accept:** Project compiles; a dummy on-foot pawn can be spawned and ticked through the adapters. Units documented (m vs cm).
-- **Size:** M (may become L if interfaces arrive late or change).
-
-### M2-1 — Game state machine and session
-
-- **Depends on:** M2-0.
-- **Work:** `GameStateMachine`, `GameSession`, states `Boot / MainMenu / Loading / InGame / Paused / Cutscene`, sub-modes `OnFoot / InVehicle`. Pause freezes `ITime`. While `InVehicle`, pause also calls `SuspendInput` and unpause calls `ResumeInput`. Illegal transitions rejected.
-- **Accept:** Can drive MainMenu → Loading → InGame → Paused → InGame in a test harness; pause stops the on-foot motor and the follow camera; a seated pause suspends Vehicle through `IVehicleEntry` without leaving the seat; subscribers fire once per transition.
-- **Size:** S–M.
-
-### M2-2 — On-foot input contexts and action state
-
-- **Depends on:** M2-1, Architect action map.
-- **Work:** Bind `Move`, `Sprint`, `Jump`, `Look`, `Interact`, `Pause`, `ExitVehicle` for the on-foot and session contexts. Contexts: OnFoot, Paused, UI. `PlayerActionState` gates (see controller spec). Do not bind a Gameplay driving context that reads throttle or steer after `HandOverInput`.
-- **Accept:** Pausing swaps context (move does not leak). `Seated` does not move the on-foot motor. Look reaches the follow camera only while `OnFoot`. `ExitVehicle` and `Pause` still reach Gameplay while seated.
+- **Depends on:** ADR-001 spike S-0, owned by QA/Perf and the Architect, run on the Owner’s MacBook Air M2 (8 GB). Not owned by Gameplay.
+- **Work:** Read the spike record. If all six criteria pass, write down the pinned Godot 4.7.x patch, Forward+ or Mobile, and whether the on-foot body uses the default physics server or Jolt. That note unblocks M2-0. If S-0 fails, leave M2-0 blocked. Do not choose another engine in this module.
+- **Accept:** `docs/gameplay` states either the pinned patch and renderer, or that S-0 failed and M2-0 has not started. No `project.godot` is added by this task’s write-up.
 - **Size:** S.
 
-### M2-3 — Third-person movement
+### M2-0 — Godot project skeleton and save bridge
+
+- **Depends on:** M2-S0 pass. Do not start against an unpinned editor build.
+- **Work:** Add `game/project.godot` (window 1280×720, autoload slots empty), `game/modules/gameplay/` GDScript glue, `game/config/`, `libs/dow_save` as engine-free C++20 (CMake, no `godot-cpp`), and `extensions/gameplay` only as the bridge into that lib. No driving controller and no vehicle camera. No platform APIs.
+- **Accept:** Headless `godot --headless --check-only` passes on the pinned build. A dummy `CharacterBody3D` ticks in `_physics_process`. `libs/dow_save` unit-tests without the engine. Units in config are metres and radians.
+- **Size:** M (L if the pinned build or the GDExtension ABI slips).
+
+### M2-1 — Session autoload
+
+- **Depends on:** M2-0.
+- **Work:** Autoloads `GameState` and `GameSession`. States `Boot / MainMenu / Loading / InGame / Paused / Cutscene`. Sub-modes `OnFoot / InVehicle`. `state_changed` fires once per transition. `SceneTree.paused` stops the physics tick. While `InVehicle`, pause calls `SuspendInput` and unpause calls `ResumeInput`. Illegal transitions are rejected.
+- **Accept:** A harness can run MainMenu → Loading → InGame → Paused → InGame. Pause stops the body and the follow camera. A seated pause suspends `DowSandboxVehicle` through `IVehicleEntry` without leaving the seat. Subscribers run once per transition.
+- **Size:** S–M.
+
+### M2-2 — InputMap and action state
+
+- **Depends on:** M2-1.
+- **Work:** Gameplay writes the InputMap in `game/project.godot`: `move_*`, `sprint`, `jump`, `look_*`, `interact`, `pause`, `exit_vehicle`, plus driving actions `throttle`, `brake`, `steer_*`, `handbrake`, `horn`. `PlayerActionState` gates are in the controller spec. The on-foot script does not read driving actions after `HandOverInput`.
+- **Accept:** Pause swaps context (move does not leak). `Seated` does not move the `CharacterBody3D`. Look moves the `SpringArm3D` only while `OnFoot`. `exit_vehicle` and `pause` still reach Gameplay while seated. The same action names are used for the Mac and Windows exports.
+- **Size:** S.
+
+### M2-3 — CharacterBody3D movement
 
 - **Depends on:** M2-2.
-- **Work:** Walk / run, accel / decel, rotation rate, jump impulse + cut, coyote time, jump buffer, slope walk / wall, step-up via motor, air control. All tunables data-driven from the on-foot rows of the controller-spec table.
+- **Work:** Walk / run, accel / decel, yaw rate, jump impulse and cut, coyote, jump buffer, slope limit, step height, air control. All of it in `_physics_process` via `move_and_slide`. Tunables from `game/config/player.json` (metres, radians).
 - **Accept:**
-  - Walk 1.6 m/s, run 5.5 m/s (±5%) on flat ground in meter units (or scaled).
-  - Jump works 0.12 s after walking off a ledge and when pressed 0.12 s before landing; no double jump.
-  - Walks a 45° slope, fails a 60° slope (given 50° max).
-  - 180° reverse uses decel then accel; stable at 30 fps and 60 fps.
+  - Walk 1.6 m/s, run 5.5 m/s (±5%) on flat ground.
+  - Jump works 0.12 s after walking off a ledge and when pressed 0.12 s before landing. No second jump in the air.
+  - Walks a 45° slope and fails a 60° slope, given a 50° max (`floor_max_angle`).
+  - A reversal decels then accels. Metres per simulation second match at a 30 fps render and at a higher render rate.
 - **Size:** L.
 
-### M2-4 — Animation integration
+### M2-4 — AnimationTree
 
-- **Depends on:** M2-3, Architect `IAnimation`.
-- **Work:** Feed speed / grounded / jump / falling to the loco graph. No root-motion unless Architect mandates it. Placeholders OK if art is late. Enter/exit clips, if any, play only during `Entering` / `Exiting`, before `HandOverInput` or after `ReleaseInput`.
-- **Accept:** Idle ↔ walk ↔ run blend without sliding feet worse than the placeholder anims; jump start on takeoff; land on grounding. Does not override motor translation unless root motion is approved.
+- **Depends on:** M2-3.
+- **Work:** Feed speed, floored, jump, and falling into an `AnimationTree`. No root motion unless a later note requires it. Placeholders are fine. Enter/exit clips play only during `Entering` / `Exiting`, before `HandOverInput` or after `ReleaseInput`.
+- **Accept:** Idle, walk, and run blend. Jump starts on takeoff and land plays on grounding. The tree does not override `move_and_slide` translation.
 - **Size:** M.
 
-### M2-5 — Follow camera and collision
+### M2-5 — SpringArm3D follow camera
 
-- **Depends on:** M2-2 (needs on-foot look input and a pawn pivot). Can parallel M2-3.
-- **Work:** Follow rig only, pitch clamps, time-constant lag, sphere-sweep collision, ease-out, ignore the possessed on-foot pawn. Tunables from the follow-camera rows of the spec table. No vehicle-camera mode in this task.
-- **Accept:** While `OnFoot`, the camera stays behind the pawn; occluders push it in without clipping (skin); it eases out when clear; look is frame-rate independent; pause freezes the rig. While `Seated`, the rig stays released.
+- **Depends on:** M2-2. Can run in parallel with M2-3.
+- **Work:** `SpringArm3D` and `Camera3D` only. Pitch clamps, exponential lag in `_process` on the interpolated body pose, collision margin, ease-out, ignore the player body. Tunables from the follow-camera rows. No vehicle camera in this task.
+- **Accept:** While `OnFoot` the camera stays behind the body, shortens on occluders without clipping, and eases out. Look does not depend on render frame time. Pause freezes the arm. While `Seated` the arm is not current.
 - **Size:** M.
 
 ### M2-6 — Interaction framework
 
-- **Depends on:** M2-1; better after M2-2 so the Interact action exists. Dummy target does not need vehicles.
-- **Work:** `IInteractable`, query + scoring, single focus, prompt events, press and hold, Begin/End/Cancel, movement lock flag. Query does not run while `Seated`.
-- **Accept:** Only the highest-score valid target focuses; leaving range cancels hold; a test pickup can be taken once and then stops focusing; second Begin while busy is ignored.
+- **Depends on:** M2-1. Better after M2-2 so `interact` exists. The dummy target is not a vehicle.
+- **Work:** `IInteractable`, physics-space query and scoring, one focus, `focus_gained` / `focus_lost`, press and hold, Begin/End/Cancel, movement-lock flag. The query does not run while `Seated`.
+- **Accept:** Only the highest-score valid target focuses. Leaving range cancels a hold. A test pickup can be taken once and then stops focusing. A second Begin while busy is ignored.
 - **Size:** M.
 
-### M2-7 — Vehicle enter/exit handover
+### M2-7 — Enter/exit with DowSandboxVehicle
 
-- **Depends on:** M2-3, M2-5, M2-6, and the sandbox vehicle actor the Vehicle engineer will add. That actor implements `IInteractable` and `IVehicleEntry` (including `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`) and owns the driving controller and the vehicle camera hooks. Gameplay does not build that actor, that controller, or that camera.
-- **Work:** Possession handshake, grounded enter, `RequestEnter` / `RequestExit`, transform-ownership rules, deny paths, `ForceExit`, and the seated load path (skip the enter anim, call `HandOverInput`, do not snap the follow rig).
+- **Depends on:** M2-3, M2-5, M2-6, and `DowSandboxVehicle` from the Vehicle engineer. That actor implements `IInteractable` and `IVehicleEntry`, including `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. It owns the driving controller and the vehicle camera hooks. Gameplay does not build that actor, that controller, or that camera.
+- **Work:** Grounded enter, the handshake, transform ownership, deny paths, `ForceExit`, and the seated load path (skip the enter animation, call `HandOverInput`, do not snap the `SpringArm3D`).
 - **Accept:**
-  - Grounded interact seats the driver. After `HandOverInput`, driving input moves the vehicle, not the parked pawn, and the follow camera is released.
-  - Exit places the pawn at a point the sandbox actor validated, `ReleaseInput` returns input to the on-foot controller, and the follow camera snaps back.
-  - Denied enter leaves the player on foot with no handover. Denied exit leaves the player seated: driving control and vehicle camera hooks stay with Vehicle.
-  - `ForceExit` from the sandbox actor returns on-foot control and the follow camera.
-  - Mid-enter cancel does not leave a reserved seat, a stuck `Entering` state, or a handover that was not released.
+  - A grounded `interact` seats the driver. After `HandOverInput`, driving input moves `DowSandboxVehicle`, not the parked body, and the follow arm is released.
+  - Exit places the body at the point the sandbox actor validated. `ReleaseInput` returns input to the on-foot controller and snaps the `SpringArm3D`.
+  - A denied enter leaves the player on foot with no handover. A denied exit leaves the player seated: driving control and vehicle camera hooks stay with Vehicle.
+  - `ForceExit` returns on-foot control and the follow camera.
+  - Cancelling mid-enter does not leave a reserved seat, a stuck `Entering` state, or a handover that was not released.
 - **Size:** L.
 
-### M2-8 — Integration, pause, and tuning pass
+### M2-8 — Integration, pause, and tuning
 
 - **Depends on:** M2-4, M2-7.
-- **Work:** Pause and resume in both sub-modes (seated pause goes through `SuspendInput` / `ResumeInput`). Snap the follow camera on on-foot teleport and on-foot load. Seated load uses the M2-7 handoff and Vehicle’s own camera snap. Data-drive every on-foot parameter in the controller-spec table. A simple debug overlay (speed only if the sandbox actor exposes it for debug, grounded, action state, sub-mode, whether input is handed over). Playtest pass on the on-foot numbers.
-- **Accept:** One-page test: spawn, run, jump, interact with a dummy, enter / be driven in / exit the sandbox vehicle, pause and resume in both modes, no stuck states. The overlay is visible in dev builds only. The test does not require Gameplay to render a vehicle camera.
+- **Work:** Pause and resume in both sub-modes (`SuspendInput` / `ResumeInput` while seated). Snap the follow camera on on-foot teleport and on-foot load. Seated load uses the M2-7 handoff. Data-drive every on-foot parameter. A dev-only overlay (action state, sub-mode, whether input is handed over). Playtest the on-foot numbers on the M2 Air, heat-soaked, at 1280×720.
+- **Accept:** One scene: spawn, run, jump, interact with a dummy, enter / be driven in / exit `DowSandboxVehicle`, pause and resume in both modes, no stuck state. The overlay is not in an export. The test does not require Gameplay to draw a vehicle camera. The game process for this scene stays within the 3 GB budget on the 8 GB machine.
 - **Size:** M.
 
-### M2-9 — Stubs for later systems (parallel after M2-1)
+### M2-9 — Stubs and the save section (parallel after M2-1)
 
 - **Depends on:** M2-1.
-- **Work:** Empty `IInventory` / `ProgressionService` (flag `CanSprint` / `CanDrive` always true), versioned `ISaveGame` payload shape, no-op `ISerializer`. No UI, no slot files required to pass M2. The payload records a seated vehicle id when the player is seated. It does not embed vehicle-camera tunables.
-- **Accept:** Types compile; session can be asked for a payload that includes player pose and optional seated vehicle id; applying an empty payload does not crash. The on-foot controller and the enter check can read progression flags.
+- **Work:** `IDowSaveParticipant` in `libs/dow_save`. Gameplay section is JSON: player pose in ENU float64 and an optional seated vehicle `DowId`. No `Node` pointers and no Godot `Resource` on disk. `CanSprint` and `CanDrive` default true. No slot UI.
+- **Accept:** The lib round-trips a section without the engine. An empty payload does not crash the bridge. The on-foot controller and `CanEnter` can read the two flags.
 - **Size:** S.
 
 ## Out of scope for M2
 
-Combat implementation, inventory UI, progression content, real save-slot UI, passenger seats, networking, crouch, slide, first-person, aim-down-sights, water swimming, moving-platform design beyond motor floor velocity.
+Combat, inventory UI, progression content, a save-slot UI, passenger seats, networking, crouch, slide, first person, aiming, swimming, and moving platforms beyond the body’s floor velocity.
 
-Also out of scope for Gameplay, including in M2: the driving controller, vehicle physics, and the vehicle camera. Those stay with the Vehicle engineer after the player is seated.
+Also out of scope here: the driving controller, vehicle physics, and the vehicle camera. Those are Vehicle’s after the player is seated.
 
-## Open blockers (do not start M2-0 until answered)
+## Open blockers
 
-1. Chief Architect: engine / language (ADR-0002 is still “no engine”), input-map split between on-foot actions and the handed-over driving devices, character motor ownership, units / up-axis, animation interface, contract module path.
-2. Do not treat a missing engine as permission for Gameplay to choose one. Project files wait for an ADR.
-3. Vehicle engineer: the sandbox vehicle actor, implementing `IVehicleEntry`, with its driving controller and vehicle camera hooks, so M2-7 is not blocked on a missing counterpart.
+The Architect questions that still block work are in `architecture.md` §7. M2-0 additionally blocks on M2-S0. M2-7 blocks on `DowSandboxVehicle`.

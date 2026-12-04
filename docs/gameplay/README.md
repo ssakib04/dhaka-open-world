@@ -1,10 +1,12 @@
 # Gameplay
 
-Notes on player interaction, police response, progression, and save/load live in this directory. The Gameplay Engineer owns it. Mission prose belongs in `docs/story/`.
+Notes on player interaction, police response, progression, and save/load live in this directory. The Gameplay Engineer owns it, and owns the Godot input map and character movement. Mission prose belongs in `docs/story/`.
+
+Engine: Godot 4.7.x, Owner-approved pending spike S-0 (ADR-001 on `feature/architecture`). Owned code paths, not created by these notes: `game/project.godot`, `game/modules/gameplay/`, `extensions/gameplay/`, `libs/dow_save/`, `game/config/`.
 
 Milestone 2 design docs:
 
-- [architecture.md](architecture.md) — layers, module boundaries, game state, and the seated handoff
-- [controller-camera-spec.md](controller-camera-spec.md) — on-foot controller, follow camera, and tunables
-- [interaction-and-vehicle-flow.md](interaction-and-vehicle-flow.md) — interaction, entry/exit, and input handover through `IVehicleEntry`
-- [milestone2-tasks.md](milestone2-tasks.md) — Milestone 2 task breakdown and acceptance
+- [architecture.md](architecture.md) — Godot mapping, session autoload, save, and conflicts with the Architect’s vehicle API
+- [controller-camera-spec.md](controller-camera-spec.md) — `CharacterBody3D`, `SpringArm3D`, and on-foot tunables
+- [interaction-and-vehicle-flow.md](interaction-and-vehicle-flow.md) — `IVehicleEntry` and `DowSandboxVehicle`
+- [milestone2-tasks.md](milestone2-tasks.md) — tasks, including M2-S0 which waits on the spike

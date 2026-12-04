@@ -1,30 +1,32 @@
 # Interaction Framework and Vehicle Enter/Exit
 
-Engine-agnostic. No engine is selected ([ADR-0002](../../TECHNICAL_DECISIONS.md)).
+Godot 4.7.x glue around an engine-free entry contract. ADR-001 (`feature/architecture` at `57b2845`) is Owner-approved pending S-0. The method names below do not change, and the signatures do not take Godot types.
 
-**Ruling.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, the Vehicle/Traffic Engineer owns the driving controller and the vehicle camera hooks. Input for those is handed over through `IVehicleEntry`. Gameplay does not keep a driving control loop or a vehicle camera behind that handoff.
+**Ruling.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, the Vehicle/Traffic Engineer owns the driving controller and the vehicle camera hooks. Input is handed over through `IVehicleEntry`. The calls are `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. The Milestone 2 sandbox actor is `DowSandboxVehicle`. Gameplay does not keep a driving loop or a vehicle camera behind that handoff.
 
-Counterpart: Vehicle engineer (id `2f5008e1-7ae0-47ae-aa89-ba4393fdf5c2`). Their interface note is `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5). This note does not edit that branch. Current `06` records the same seated hand-off. §5 lists what that note still does not spell out.
+Counterpart: `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5, read at `8e29fee`). This note does not edit that branch. That file copies this method list and names `DowSandboxVehicle`. §5 is the remaining gap with the Architect, not a second contract.
 
-On-foot control and the follow camera: `controller-camera-spec.md`. Session states: `architecture.md`.
+On-foot body and follow camera: `controller-camera-spec.md`. Session autoload: `architecture.md`.
+
+In Godot the on-foot body is the player `CharacterBody3D`. The query runs in the physics tick against `PhysicsDirectSpaceState3D`. Prompts are a signal to UI glue. `DowSandboxVehicle` is a Vehicle-owned scene or class under `game/modules/vehicle/`. Gameplay calls it. Gameplay does not build it.
 
 ## 1. Interaction framework
 
 ### Pieces
 
 - `IInteractable` — implemented by world objects (doors, pickups, NPCs, **and vehicles**). Vehicles do not get a parallel prompt path.
-- `InteractionQuery` — each tick while `InGame`, not paused, and action state is `Locomotion` (or `Airborne` only to cancel). It does not run while `Seated`.
+- `InteractionQuery` — each physics tick while `InGame`, not paused, and action state is `Locomotion` (or `Airborne` only to cancel). It does not run while `Seated`.
 
-Query (defaults, overridable):
+Query (defaults, overridable), metres in Godot space:
 
-- Shape: sphere-overlap around the pawn (`interact_radius` = 2.0 m) then a priority trace from the follow camera through the reticle, length `interact_trace` = 3.0 m, radius 0.1 m.
-- Filter: objects implementing `IInteractable`, not blocked by world statics, not the possessed pawn.
-- Focus: the candidate with the highest score = `dot(view, to_target) * proximity_weight + useline_bonus`. Must be in front of the pawn (`dot > 0.2`) and currently `CanInteract(player)`.
-- One focus at a time. On change, fire `FocusGained` / `FocusLost` so UI can show a prompt. Gameplay does not draw the prompt; it only publishes `PromptInfo { action, label, hold }`.
+- Shape: sphere overlap around the body (`interact_radius` = 2.0 m) then a priority ray from the follow `Camera3D`, length `interact_trace` = 3.0 m, radius 0.1 m.
+- Filter: objects implementing `IInteractable`, not blocked by world statics, not the player body.
+- Focus: highest score = `dot(view, to_target) * proximity_weight + useline_bonus`. Must be in front of the body (`dot > 0.2`) and currently `CanInteract(player)`.
+- One focus at a time. On change, emit `focus_gained` / `focus_lost`. Gameplay does not draw the prompt. It publishes `PromptInfo { action, label, hold }`.
 
 ### Start / cancel
 
-- Press `Interact` on a focused target: if `HoldSeconds` is 0, `Begin` immediately; otherwise run a hold and `Begin` on completion. Release before completion cancels with no side effects.
+- Press `interact` on a focused target: if `HoldSeconds` is 0, `Begin` immediately; otherwise run a hold and `Begin` on completion. Release before completion cancels with no side effects.
 - `Begin` sets action state to `Interacting` and may lock movement (flag on the interactable; vehicles always lock).
 - The interactable calls `End` when its scripted flow finishes (or fails). Player restores `Locomotion` only on `End` or on an explicit `Cancel` (damage, cutscene, forced exit).
 - Interactables must be re-entrant-safe: a second `Begin` while busy is rejected.
@@ -44,24 +46,24 @@ States on the **Player** side (`VehiclePossession`): `None`, `Entering`, `Seated
 1. Player focuses the vehicle and `Begin` succeeds (`CanInteract` true: vehicle accepts a driver, player is `OnFoot` and `Locomotion`, **must be grounded**).
 2. Player sets `Entering`, freezes on-foot input, and calls `RequestEnter(playerId, Seat.Driver)`.
 3. Vehicle reserves the seat and returns `EnterGrant { seatId, seatWorldPose, enterAnimHint }`. If it returns `Denied`, Player aborts, restores `Locomotion`, and does not hand input over.
-4. Optional enter animation (if an Architect animation hook exists); otherwise a short blend (≤ 0.4 s) of the pawn toward the seat pose. The follow camera may follow the pawn during this blend. It is still the on-foot rig.
+4. Optional enter animation on the `AnimationTree`; otherwise a short blend (≤ 0.4 s) of the `CharacterBody3D` toward the seat pose. The `SpringArm3D` may follow during this blend. It is still the on-foot camera.
 5. **Handoff** (atomic from gameplay’s point of view):
-   - Vehicle takes ownership of the on-foot pawn’s transform (attach, park, or hide — Vehicle’s choice, must be reversible).
-   - Player stops possessing the on-foot pawn. The pawn still exists, parked. Gameplay does not possess the vehicle.
+   - Vehicle takes the on-foot body’s transform (attach, park, or hide — Vehicle’s choice, must be reversible). The physics tick on that body stops.
+   - The body still exists, parked. Gameplay does not make the vehicle the player `CharacterBody3D`.
    - Player calls `HandOverInput(playerId, seatId)` on `IVehicleEntry`.
-   - That call is the input handover. When it returns, Vehicle owns the driving controller, the driving input, and the vehicle camera hooks. Gameplay releases the follow rig and does not write a drive-control struct.
+   - When it returns, Vehicle owns the driving controller, the driving input, seated look, and the vehicle camera hooks. Gameplay releases the `SpringArm3D` and does not write a drive-control struct.
    - Game session sub-mode → `InVehicle`; action state → `Seated`; possession state → `Seated`.
 6. Until `HandOverInput` returns, Vehicle must not simulate driving input and must not enable vehicle camera hooks. If the handshake fails after a grant, Vehicle **must** release the reservation and Player **must** take the on-foot transform back. Input stays with Player.
 
 ### Exit (happy path)
 
-1. Player presses `ExitVehicle` (a session action Gameplay keeps; it is not part of the handed-over driving set). Must be `Seated`. `Interact` stays free for later in-vehicle uses such as a horn, which Vehicle reads after the handover.
+1. Player presses `exit_vehicle` (a session action Gameplay keeps; it is not part of the handed-over driving set). Must be `Seated`. `interact` stays free. `horn` is a driving action Vehicle reads after the handover.
 2. Player sets `Exiting` and calls `SuspendInput(playerId)`. Vehicle zeros its driving control and holds its camera hooks. It does not drop them yet.
 3. Player calls `RequestExit(playerId, seatId, preferredSide)`.
 4. Vehicle stops (or holds) per its own policy, computes candidate exit points, **validates** them (capsule fit, not inside geometry, not in traffic volumes it owns), and returns one `ExitGrant { worldPose, yaw, exitAnimHint }` or `Denied`.
 5. If denied, Player calls `ResumeInput(playerId)` and returns to `Seated`. Vehicle still owns the driving controller and the camera hooks. Gameplay may retry on the next press. Vehicle should prefer the other side, then a rear point, before denying.
 6. On grant, Player calls `ReleaseInput(playerId)`. Vehicle disables the driving controller and the vehicle camera hooks, writes the on-foot pawn to `ExitGrant.worldPose` **once**, then releases transform ownership.
-7. Player re-possesses the on-foot pawn, restores on-foot input, snaps the follow camera onto that pawn (see the controller spec), sets session → `OnFoot`, action state → `Locomotion`, possession → `None`.
+7. Player turns the `CharacterBody3D` physics tick back on, restores on-foot input, snaps the `SpringArm3D` onto that body (see the controller spec), sets session → `OnFoot`, action state → `Locomotion`, possession → `None`.
 8. Player calls `OnExitCommitted(playerId)`. Vehicle unreserves the seat and may sit idle.
 
 ### Failure and edge cases
@@ -69,25 +71,25 @@ States on the **Player** side (`VehiclePossession`): `None`, `Entering`, `Seated
 | Case | Rule |
 |---|---|
 | Enter denied (occupied, locked, destroyed, moving too fast) | No state change; no `HandOverInput`. Prompt can show the reason if Vehicle returns a code |
-| Player dies / cutscene during `Entering` | Cancel: Vehicle releases the reservation; Player keeps the on-foot transform and the follow camera. No handover |
-| Cutscene or pause while `Seated` | `SuspendInput`. Handoff stays. Resume with `ResumeInput`. Pause does not return the follow camera |
-| Vehicle destroyed while `Seated` | Vehicle raises `ForceExit` with a fallback point (or eject pose). Player `ReleaseInput`s, accepts the pawn transform Vehicle writes, and restores on-foot control and the follow camera |
-| Load while seated | Snapshot includes seated vehicle id + seat. Load calls `HandOverInput` and skips the enter anim. Vehicle snaps its camera hooks; Gameplay does not snap the follow rig onto the vehicle |
-| Two players / net | Out of scope (M2 is single-player) |
+| Player dies / cutscene during `Entering` | Cancel: Vehicle releases the reservation; Player keeps the body transform and the `SpringArm3D`. No handover |
+| Cutscene or pause while `Seated` | `SuspendInput`. Handoff stays. Resume with `ResumeInput`. Pause does not make the `SpringArm3D` current |
+| Vehicle destroyed while `Seated` | Vehicle raises `ForceExit` with a fallback point (or eject pose). Player calls `ReleaseInput`, accepts the transform Vehicle writes, and restores on-foot control and the `SpringArm3D` |
+| Load while seated | The save section includes the seated vehicle `DowId` and seat, in ENU. Load calls `HandOverInput` and skips the enter anim. Vehicle snaps its camera hooks. Gameplay does not snap the `SpringArm3D` onto the vehicle |
+| Two players / net | Out of scope. Milestone 2 is one player (`06` §A.10 assumption; the Architect docs do not define a network mode) |
 
 Grounded-only enter avoids mounting from mid-jump. The speed gate is Vehicle’s (`MaxEnterSpeed`); Player does not hardcode it.
 
 ## 3. Interface contract with the Vehicle engineer
 
-Shared types belong in the contract module (see architecture §2 / open question on `Source/Shared/`). Neither module includes the other’s implementation code.
+Neither module includes the other’s scene or GDExtension. Poses that cross this contract are ENU metres, float64 (ADR-007). The GDScript caller converts with `DowCoord` at the boundary and does not store a `Transform3D` inside the struct. `yaw` is radians about ENU up.
 
-M2-7 uses the sandbox vehicle actor the Vehicle engineer will add. That actor implements `IInteractable` and this `IVehicleEntry`, and it is the first body that receives `HandOverInput`. Gameplay does not build a stand-in driving controller or a stand-in vehicle camera for that test.
+M2-7 uses `DowSandboxVehicle`. That actor implements `IInteractable` and this `IVehicleEntry`, and it is the body that receives `HandOverInput`. Gameplay does not build it, its driving controller, or its camera hooks.
 
 ### Types
 
 ```
 SeatId        = Driver | Passenger{n}     // M2: Driver only
-PlayerId      = stable id, not a raw pointer
+PlayerId      = DowId (uint64), not a Node and not a pointer
 EnterRequest  { playerId, seat: SeatId }
 EnterGrant    { seatId, seatWorldPose, enterAnimHint }
 EnterDenied   { reason: Occupied | Locked | TooFast | Destroyed | Unavailable }
@@ -113,7 +115,7 @@ Gameplay does not define the driving control struct. After `HandOverInput`, Vehi
 | `ReleaseInput(playerId)` | Player → Vehicle | Exit committed or `ForceExit`. Vehicle drops the driving controller and the camera hooks |
 | `RequestExit(...) -> Grant \| Denied` | Player → Vehicle | Validate and pick an exit point. Call `SuspendInput` first |
 | `ForceExit(playerId, fallbackPose?)` | Vehicle → Player (event) | Destroyed / scripted eject. Player must `ReleaseInput` and take the pawn back |
-| `OnExitCommitted(playerId)` | Player → Vehicle | Fired after re-possess. Vehicle releases the seat |
+| `OnExitCommitted(playerId)` | Player → Vehicle | Fired after the on-foot body is active again. Vehicle releases the seat |
 | `CancelEnter(playerId)` | Player → Vehicle | Rollback a reservation and any attach. Illegal after `HandOverInput` without an exit |
 | `GetSeatWorldPose(seatId)` | Player → Vehicle | Enter animation / attach, before handover |
 | Seat sockets / bones | Vehicle owned | Named, stable: `Seat_Driver`, … |
@@ -133,8 +135,8 @@ These rules apply after `HandOverInput` and before `ReleaseInput`.
    - Always Vehicle’s. Gameplay does not integrate it, before or after the handover.
 3. **Input**
    - Before `HandOverInput`, Player owns on-foot input. Vehicle must ignore driving devices.
-   - `HandOverInput` hands driving input and seated look to Vehicle through this interface. Vehicle’s driving controller is the only consumer. Gameplay does not forward sticks and does not possess the vehicle to obtain them.
-   - Gameplay keeps `ExitVehicle` and `Pause`. Those are not driving controls and are not part of the handover.
+   - `HandOverInput` hands driving input and seated look to Vehicle through this interface. Vehicle’s driving controller is the only consumer. Gameplay does not forward sticks and does not replace the player `CharacterBody3D` with the vehicle.
+   - Gameplay keeps `ExitVehicle` and `Pause`. In the InputMap those actions are `exit_vehicle` and `pause`. They are not part of the handover.
    - `SuspendInput` / `ResumeInput` / `ReleaseInput` are the only ways Gameplay changes that ownership after the handover.
 4. **Camera**
    - `OnFoot` / `Entering`: Player owns the follow camera.
@@ -167,45 +169,24 @@ Player                         Vehicle
   |-- RequestExit ------------->|
   |<------ ExitGrant ------------|
   |-- ReleaseInput ------------>|  hooks off; pawn written once
-  |  repossess, snap follow cam  |
+  |  enable body, snap SpringArm |
   |-- OnExitCommitted --------->|
 ```
 
-## 4. Open questions
+## 4. Open questions the Architect docs leave open
 
-For **Chief Architect**:
+Listed in `architecture.md` §7. The ones that touch this contract:
 
-- Whether a hidden parked pawn is legal without an engine possess call on that pawn. Gameplay will not possess the vehicle to make driving work.
-- Animation hook for enter/exit (root motion onto the seat vs warp).
-- Collision layers for exit-capsule tests and the on-foot interaction trace.
-- Confirm `ExitVehicle` and `Pause` can stay on Gameplay’s context after `HandOverInput`, while driving devices move to Vehicle.
+- S-0 has not pinned the Godot patch, the renderer, or Jolt versus the default physics server. This contract does not wait on that for its method names. The scene that implements `DowSandboxVehicle` does.
+- Physics layers for the interaction ray and for Vehicle’s exit capsule are not named in the Architect docs.
+- How the parked `CharacterBody3D` sits in the tree (reparent to `Seat_Driver` versus hide in place) is not specified. Transform ownership between `HandOverInput` and `ReleaseInput` is still Vehicle’s.
 
-For **Vehicle engineer**:
+`MaxEnterSpeed` is still unset. Gameplay does not hardcode it. `Seat_Driver` remains the M2 socket name. Passenger seats are not M2. `SeatId` stays extensible.
 
-- Implement `IVehicleEntry` on the sandbox vehicle actor you add, including `HandOverInput` / `SuspendInput` / `ResumeInput` / `ReleaseInput`. The driving controller and the vehicle camera hooks start and stop on those calls.
-- `MaxEnterSpeed`, and whether the vehicle must be nearly stopped to exit.
-- Seat socket names (`Seat_Driver` is the M2 name requested here).
-- Forced-exit policy on destruction / submersion (water and flood geometry are still open).
-- Passenger seats are not M2. Keep `SeatId` extensible.
-- `06` already records this hand-off. It does not yet name `HandOverInput`, `SuspendInput`, `ResumeInput`, or `ReleaseInput`. Those names are this contract’s spelling of the same `IVehicleEntry` hand-off.
+## 5. Alignment
 
-## 5. Alignment with `docs/vehicles/06`
+`docs/vehicles/06` at `8e29fee` copies this method list and names `DowSandboxVehicle`. Seated look is part of `HandOverInput`. `exit_vehicle` and `pause` stay with Gameplay. Vehicle writes the parked body between `HandOverInput` and `ReleaseInput`. Gameplay does not write the driving control fields. No camera profile is on `EnterGrant`.
 
-Read from `feature/vehicles` after that branch recorded the orchestrator decision (`06-interface-needs-and-open-questions.md`, driving hand-off and §A.8 “Input and camera — decided”). Not edited here.
+That file still says the engine is unselected and that Godot is not an ADR (it cites the bootstrap ADR-0002). ADR-001 on `feature/architecture` at `57b2845` is Owner-approved Godot 4.7.x pending S-0. This note follows ADR-001 for the module map and keeps Godot types out of `IVehicleEntry` signatures, which is the constraint `06` states for the contract itself.
 
-Agreed, and reflected above:
-
-- Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`).
-- Once the player is seated, Vehicle owns the driving controller and the vehicle camera hooks.
-- Input is handed over through `IVehicleEntry`. Vehicle does not run the driving controller before that call.
-- No camera profile is passed from Vehicle into a Gameplay camera. The earlier gameplay table of seated-camera distances and fields of view is withdrawn.
-
-Not a contradiction, but not written in `06`, so the parent can still flag it:
-
-- **Method names.** `06` says the hand-off is `IVehicleEntry` and does not list `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`, `RequestEnter`, or `RequestExit`. This contract uses those names. If Vehicle meant one unnamed call, these four input methods are extra surface.
-- **What “input” includes.** `06` does not say whether seated look is part of the hand-off. This contract includes seated look, because the vehicle camera hooks are Vehicle’s, and keeps `ExitVehicle` and `Pause` on Gameplay.
-- **Pawn transform.** `06` does not say who writes the parked on-foot pawn. This contract gives that transform to Vehicle only between `HandOverInput` and `ReleaseInput`.
-- **Sandbox actor.** `06` does not name the sandbox vehicle actor M2-7 depends on. The vehicle driving note asks for a test scene, not that actor by name.
-- **Single-player.** `06` §A.10 still asks whether the game is single-player only. This pack assumes Milestone 2 is single-player offline.
-
-Seated-camera numbers (chase distance, field of view, shake) stay in the vehicle driving note as that module’s proposals. This pack does not copy them.
+The Architect’s `IVehicle` in INTEGRATION_GUIDELINES §3.3 is a different surface (`request_enter` / `exit` / `set_control`). This file does not switch to it. See `architecture.md` §8.
