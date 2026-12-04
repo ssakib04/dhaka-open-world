@@ -4,7 +4,7 @@ Godot 4.7.x glue around an engine-free entry contract. ADR-001 (`feature/archite
 
 **Settled.** Gameplay owns the InputMap, on-foot control, the follow camera, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`). After `HandOverInput` and until `ReleaseInput`, Vehicle owns the driving controller and the vehicle camera hooks. While seated, the vehicle’s `Camera3D` is current and the follow camera is inactive. Gameplay still reads `exit_vehicle` and `pause`. The calls are `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. `DowVehicle` is the production node. `DowSandboxVehicle` is the Milestone 2 placeholder scene that instances it. Gameplay calls `IVehicleEntry` only. `IVehicle::set_control` is the AI/traffic path. `request_enter` and `exit` are being removed from `IVehicle`.
 
-Counterpart: `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5, read at `83d8389`). This note does not edit that branch. §5 records where that file still has the older parked-transform sentence.
+Counterpart: `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5, read at `8973aaa`). This note does not edit that branch. §5 records the parked-transform sentence that file still has.
 
 On-foot body and follow camera: `controller-camera-spec.md`. Session autoload: `architecture.md`.
 
@@ -103,7 +103,7 @@ ExitDenied    { reason: NoValidPoint | Busy | Destroyed }
 
 `EnterGrant` carries no camera profile. Gameplay does not apply vehicle-camera distance, height, field of view, or lag.
 
-Gameplay does not define the driving control struct. After `HandOverInput`, Vehicle’s driving controller fills its own control state from the devices it now owns. The vehicle architecture draft currently sketches that state as throttle, brake, steer, handbrake, horn, and a gear request. This contract does not copy or freeze that sketch. Gameplay never writes those fields.
+Gameplay does not write the driving fields. After `HandOverInput`, Vehicle’s driving controller fills `DrivingInput`, which Vehicle defines in `libs/dow_vehicle_api`: throttle, brake, steer, handbrake, horn, gear request, and seated look. AI uses `VehicleControl` through `set_control`. That struct may include horn and does not include look. Gameplay writes neither struct.
 
 ### `IVehicleEntry`
 
@@ -133,7 +133,7 @@ These rules apply after `HandOverInput` and before `ReleaseInput`.
    - `OnFoot` / `Entering` (before `HandOverInput`): Gameplay owns the `CharacterBody3D` and its visual.
    - `Seated`: Gameplay disables that body (collision, physics, processing off) and reparents the visual under Vehicle’s seat `Marker3D`. Vehicle does not write the parked body’s transform. The visual moves because it is parented to the marker.
    - Exit: Gameplay reparents the visual back and places the body at `ExitGrant.worldPose` before `OnExitCommitted`.
-   - This replaces the earlier rule that Vehicle writes the parked pawn’s transform. `docs/vehicles/06` at `83d8389` still has that sentence. Confirm this procedure with the Vehicle engineer.
+   - This replaces the earlier rule that Vehicle writes the parked pawn’s transform. `docs/vehicles/06` at `8973aaa` still has that sentence. Confirm this procedure with the Vehicle engineer.
 2. **Vehicle body transform**
    - Always Vehicle’s. Gameplay does not integrate it, before or after the handover.
 3. **Input**
@@ -185,6 +185,6 @@ Player                         Vehicle
 
 ## 5. Confirm with the Vehicle engineer
 
-The Architect’s parked-body rule is in §2 and in the ownership list above. It supersedes the sentence in `docs/vehicles/06` at `83d8389` that says Vehicle writes the parked pawn’s transform between `HandOverInput` and `ReleaseInput`.
+The Architect’s parked-body rule is in §2 and in the ownership list above. It supersedes the sentence in `docs/vehicles/06` at `8973aaa` that says Vehicle writes the parked pawn’s transform between `HandOverInput` and `ReleaseInput`, and writes `ExitGrant.worldPose` inside `ReleaseInput`.
 
-That file still describes enter/exit on `IVehicle`, treats `DowVehicle` and `DowSandboxVehicle` as two unmerged names, and leaves the seated camera undecided. The Architect has settled those: `IVehicleEntry` is the player contract, `set_control` is AI/traffic only, `DowSandboxVehicle` instances `DowVehicle`, and the vehicle `Camera3D` is current while seated. This note follows that settlement. The parked-body scene tree is the part still marked Proposed pending Vehicle’s confirmation. `feature/architecture` at `57b2845` has not been edited to the settlement yet.
+That revision does adopt the rest of the settlement: `IVehicleEntry` for the player, `set_control` for AI/traffic, `DowSandboxVehicle` instancing `DowVehicle`, and the vehicle `Camera3D` current while the follow camera is inactive. It also names `DrivingInput` as Vehicle’s player-input struct. This note uses that name and does not write the struct. The parked-body scene tree is the part still marked Proposed pending Vehicle’s confirmation. `feature/architecture` at `57b2845` has not been edited to the settlement yet.
