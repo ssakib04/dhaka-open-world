@@ -31,7 +31,7 @@ M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and 
 ### M2-S0 — Consume the S-0 spike outcome
 
 - **Depends on:** ADR-001 spike S-0, owned by QA/Perf and the Architect, run on the Owner’s MacBook Air M2 (8 GB). Not owned by Gameplay.
-- **Work:** Read the spike record. If all six criteria pass, write down the pinned Godot 4.7.x patch, Forward+ or Mobile, and whether the on-foot body uses the default physics server or Jolt. That note unblocks M2-0. If S-0 fails, leave M2-0 blocked. Do not choose another engine in this module.
+- **Work:** Read the spike record. If all six criteria pass, write down the pinned Godot 4.7.x patch and Forward+ or Mobile. The on-foot body stays a `CharacterBody3D` on whatever 3D physics server that project uses. Jolt’s maturity is the vehicle spike’s question, not a second motor in this module. That note unblocks M2-0. If S-0 fails, leave M2-0 blocked. Do not choose another engine here.
 - **Accept:** `docs/gameplay` states either the pinned patch and renderer, or that S-0 failed and M2-0 has not started. No `project.godot` is added by this task’s write-up.
 - **Size:** S.
 

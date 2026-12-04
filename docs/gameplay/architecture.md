@@ -131,7 +131,7 @@ docs/gameplay/
 
 ## 7. Open questions the Architect docs leave open
 
-1. **S-0 outcome.** Exact Godot 4.7.x patch, Forward+ or Mobile, and whether the on-foot body uses the default physics server or Jolt. M2-0 does not start until S-0 passes. If S-0 fails, ADR-001 is re-opened and this module does not pick a replacement.
+1. **S-0 outcome.** Exact Godot 4.7.x patch, and Forward+ or Mobile. M2-0 does not start until S-0 passes. If S-0 fails, ADR-001 is re-opened and this module does not pick a replacement. Jolt’s maturity is unverified for vehicles; the on-foot body does not grow a second motor because of that.
 2. **Q4b.** macOS version and free disk on the 8 GB Mac are still unknown (`TECHNICAL_DECISIONS.md`).
 3. **World anchor.** ADR-007 proposes the Mirpur 10 roundabout. The lat/lon is the Geo Researcher’s. `DowCoord` cannot be fixed until that anchor exists.
 4. **Frame budget confirmation.** 30 fps at 1280×720 is the number these notes use. The facts table still marks that target PROPOSED for the Owner to confirm.
@@ -142,6 +142,7 @@ docs/gameplay/
 
 Kept as written because the seated contract is already the one `docs/vehicles/06` implements. Not resolved here.
 
-1. **Two vehicle APIs.** INTEGRATION_GUIDELINES §3.3 defines `IVehicle::request_enter`, `exit`, and `set_control(VehicleControl)` in `libs/dow_vehicle_api`. This module calls `IVehicleEntry` (`RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`) and does not write a control struct after the handoff. `DowSandboxVehicle` is the M2 actor. NPC text in §3.4 says NPCs enter through `IVehicle::request_enter`, which is a different method.
-2. **Camera line.** ARCHITECTURE.md §5 lists camera under Gameplay with no seated split. These notes keep the follow `SpringArm3D` here and the vehicle camera hooks on Vehicle after `HandOverInput`.
-3. **Event-bus path.** Module boundaries say Gameplay owns the bus. §3.6 puts the engine-free implementation in `libs/dow_core` (Architect). These notes own the tags and the signal bridge, and do not take `libs/dow_core`.
+1. **Two vehicle APIs.** INTEGRATION_GUIDELINES §3.3 defines `IVehicle::request_enter`, `exit`, and `set_control(VehicleControl)` in `libs/dow_vehicle_api`. `VehicleControl` is throttle, brake, steer, handbrake, and gear. This module calls `IVehicleEntry` (`RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`), hands seated look over with `HandOverInput`, and does not write that struct. NPC text in §3.4 says NPCs enter through `IVehicle::request_enter`, which is a different method. `docs/vehicles/06` at `83d8389` keeps the Gameplay names and does not rename them to the header.
+2. **Node name.** The M2 test actor is `DowSandboxVehicle`. §3.3’s Godot adapter is a `DowVehicle` node. These notes do not merge the two names.
+3. **Camera line.** ARCHITECTURE.md §5 lists camera under Gameplay with no seated split. These notes keep the follow `SpringArm3D` here and the vehicle camera hooks on Vehicle after `HandOverInput`.
+4. **Event-bus path.** Module boundaries say Gameplay owns the bus. §3.6 puts the engine-free implementation in `libs/dow_core` (Architect). These notes own the tags and the signal bridge, and do not take `libs/dow_core`.

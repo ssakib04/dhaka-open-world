@@ -4,7 +4,7 @@ Godot 4.7.x glue around an engine-free entry contract. ADR-001 (`feature/archite
 
 **Ruling.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, the Vehicle/Traffic Engineer owns the driving controller and the vehicle camera hooks. Input is handed over through `IVehicleEntry`. The calls are `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. The Milestone 2 sandbox actor is `DowSandboxVehicle`. Gameplay does not keep a driving loop or a vehicle camera behind that handoff.
 
-Counterpart: `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5, read at `8e29fee`). This note does not edit that branch. That file copies this method list and names `DowSandboxVehicle`. §5 is the remaining gap with the Architect, not a second contract.
+Counterpart: `docs/vehicles/06-interface-needs-and-open-questions.md` on `feature/vehicles` (PR #5, read at `83d8389`). This note does not edit that branch. That file copies this method list, names `DowSandboxVehicle`, and follows ADR-001 for planning. §5 is what both packs still leave against the Architect’s header.
 
 On-foot body and follow camera: `controller-camera-spec.md`. Session autoload: `architecture.md`.
 
@@ -177,7 +177,7 @@ Player                         Vehicle
 
 Listed in `architecture.md` §7. The ones that touch this contract:
 
-- S-0 has not pinned the Godot patch, the renderer, or Jolt versus the default physics server. This contract does not wait on that for its method names. The scene that implements `DowSandboxVehicle` does.
+- S-0 has not pinned the Godot patch or the renderer. This contract does not wait on that for its method names. The scene that implements `DowSandboxVehicle` does.
 - Physics layers for the interaction ray and for Vehicle’s exit capsule are not named in the Architect docs.
 - How the parked `CharacterBody3D` sits in the tree (reparent to `Seat_Driver` versus hide in place) is not specified. Transform ownership between `HandOverInput` and `ReleaseInput` is still Vehicle’s.
 
@@ -185,8 +185,6 @@ Listed in `architecture.md` §7. The ones that touch this contract:
 
 ## 5. Alignment
 
-`docs/vehicles/06` at `8e29fee` copies this method list and names `DowSandboxVehicle`. Seated look is part of `HandOverInput`. `exit_vehicle` and `pause` stay with Gameplay. Vehicle writes the parked body between `HandOverInput` and `ReleaseInput`. Gameplay does not write the driving control fields. No camera profile is on `EnterGrant`.
+`docs/vehicles/06` at `83d8389` copies this method list and names `DowSandboxVehicle`. Seated look is part of `HandOverInput`. `exit_vehicle` and `pause` stay with Gameplay. Vehicle writes the parked body between `HandOverInput` and `ReleaseInput`. Gameplay does not write the driving control fields. No camera profile is on `EnterGrant`. Signatures stay free of Godot types. That revision also plans on Godot 4.7.x pending S-0, matching ADR-001.
 
-That file still says the engine is unselected and that Godot is not an ADR (it cites the bootstrap ADR-0002). ADR-001 on `feature/architecture` at `57b2845` is Owner-approved Godot 4.7.x pending S-0. This note follows ADR-001 for the module map and keeps Godot types out of `IVehicleEntry` signatures, which is the constraint `06` states for the contract itself.
-
-The Architect’s `IVehicle` in INTEGRATION_GUIDELINES §3.3 is a different surface (`request_enter` / `exit` / `set_control`). This file does not switch to it. See `architecture.md` §8.
+It does not merge `DowSandboxVehicle` with the Architect’s `DowVehicle` node, and it does not rewrite these calls as `IVehicle::request_enter` / `exit` / `set_control`. This file does not either. See `architecture.md` §8.
