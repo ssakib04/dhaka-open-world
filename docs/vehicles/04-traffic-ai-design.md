@@ -2,7 +2,7 @@
 
 Engine-agnostic. Consumes a **lane/road graph from World Generation** (spec not yet defined — proposed requirements in `06`). All numeric behaviour parameters are **[TUNE]** unless tagged; real-world calibration targets are tagged with sources.
 
-The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). Traffic is **left-hand** (project decision: Bangladesh drives on the left). The era is present-day Dhaka. Agent counts, LOD radii, and the physics step below are **[TUNE] proposals** for a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM), not measurements. The engine is still unselected.
+The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). Traffic is **left-hand**. The era is present-day Dhaka. The runtime is Godot 4.7.x pending S-0 [S56]. The graph this sim reads is `dow-road-graph/1.1` [S57]. Counts and the 1.0 ms budget below are the Architect's figures [S56], not measurements from this pack. The earlier ≤ 80 agents / ≤ 8 full physics / 2.0 ms / 60 Hz proposals are withdrawn.
 
 ## 1. What Dhaka traffic is (evidence that drives the design)
 - **Lane-less and heterogeneous**: no lane discipline, variable lane widths (average ≈3.25 m in one study), cars, buses, CNGs, motorcycles, rickshaws sharing the same carriageway [S46,S47]; NMVs usually occupy the curb-side lane but mix with motor traffic at intersections [S45].
@@ -29,14 +29,15 @@ Sim tiers: Full physics / Kinematic / Statistical  (see §8)
 All agents are data-oriented structs (SoA) updated in jobs/threads where the engine allows; per-edge spatial buckets by longitudinal position `s` for neighbour queries (sorted lists per edge).
 
 ## 3. Inputs from the road graph (summary; full list in `06`)
-World Gen's export below is a **proposal pending the Architect**. There is no per-edge `targetSpeed`; free speed comes from the class defaults in §4.
+The export this sim reads is schema `dow-road-graph/1.1` [S57]. It is World Gen's implemented contract, not an ADR. Field rules are in `06`. There is no `targetSpeed`; free speed is the class default in §4.
 
-- Edges: centerline polyline (3D), direction, road class, `speedLimit` only where a source has one, surface. v1 width is constant `widthL` / `widthR` per edge class: usable carriageway width, not lane width, each with `widthL_src` / `widthR_src`, plus an optional per-edge `widthOverride`. `nominalLaneCount` is a hint only where a lanes tag exists.
-- Nodes/junctions: polygon, connectors, control enum `uncontrolled` (default; replaces `none`) | `give_way` | `stop` | `signal` | `police` | `roundabout`. `police` is a hand-authored overlay; OSM will not tag it.
-- POIs snapped as `(edge, s, side)`. Turn restrictions, `give_way` features, and `traffic_calming` are still to come from World Gen.
-- Alleys: `alley_src: heuristic` (a width heuristic; the cutoff was not stated). Until real data exists, alleys allow only `cng_auto`, `cycle_rickshaw`, and `moto_125`.
-- Chunks: 256 m, halo at least 48 m, stable int64 directed-edge and junction ids, manifest `drivingSide: "left"`. A junction polygon that touches a chunk is fully present in both neighbours. A boundary-crossing edge keeps one id.
-Because lane tags are sparse, **lanes stay soft guidance**: where `nominalLaneCount` exists it only seeds lateral slots, and agents may use any offset inside the carriageway widths. MRT-6 piers are hard occupancy (hand-authored obstacle polygons).
+- `schema` and `schema_version` (`"1.1"`) are on the manifest and on every chunk.
+- `widthL` / `widthR` are constant along an edge (usable carriageway, not lane width), with `widthL_src` / `widthR_src`. `width_override` replaces them for that edge when it is not null.
+- `is_alley` is set only from `service=alley`, a tagged width ≤ 4.5 m, or `overlays/alley_edges.json`. Class-default widths do not set it. Where `is_alley` is true, allowed classes stay CNG, cycle rickshaw, and motorcycle until real class data exists.
+- A signal on an inbound path attaches to the one downstream junction within 25 m (`control_src="inferred_from_signal_node"`). Otherwise it is an edge feature, a POI with `type=signal`. The node itself stays `kind=through`.
+- `clearance_m` comes from OSM `maxheight`, with `clearance_src` and `clearance_verified`. Unverified values are not used for blocking.
+- Chunks are 256 m with a 48 m halo. Clipped halo is documented and not implemented. A chunk over about 1 MB is a warning only.
+Because lane tags are sparse, **lanes stay soft guidance**. Agents may use any offset inside `widthL` / `widthR`. MRT-6 viaduct and piers are hand-authored obstacle polygons.
 
 World Gen-reported tag coverage for the **Mirpur 10 OSM box only** (not city-wide, not an `[SRC]`/`[EST]` in `07`): 146 vehicle ways; lanes tagged on 16%; maxspeed 7.5%; width 2.7%; surface 95% tagged; 5 signals; 8 crossings; 5 bus stops; no median objects in OSM.
 
@@ -69,7 +70,7 @@ Traffic and geometry constraint, as World Gen proposed it (pending the Architect
 Inspired by the SUMO sublane model [S53]: continuous lateral position, vehicles occupy width, lateral gap parameters, pushy/assertive/impatient lane-changing, `latAlignment` preference.
 
 ### 5.1 Corridor state
-Each agent holds `(s, y, ψ)` on its edge: `s` distance along centerline, `y` lateral offset, `ψ` heading error. Usable width is the class `widthL` / `widthR`, or that edge's `widthOverride` when set: carriageway width, not a profile along `s`. Bounds `[yL, yR]` are those constants, cut where a hand-authored obstacle polygon (MRT-6 viaduct or pier) blocks the carriageway.
+Each agent holds `(s, y, ψ)` on its edge: `s` distance along centerline, `y` lateral offset, `ψ` heading error. Usable width is that edge's `widthL` / `widthR`, or `width_override` when set: carriageway width, constant along the edge. Bounds `[yL, yR]` are those constants, cut where a hand-authored obstacle polygon blocks the carriageway. Do not block on `clearance_m` when `clearance_verified` is false [S57].
 
 ### 5.2 Occupancy
 A per-edge lateral occupancy structure (e.g. interval lists along `s` buckets of ≈1 m, or a coarse grid with 0.25 m lateral resolution — SUMO notes resolution must be ≤ the narrowest vehicle's width [S53]; narrowest here is the 0.76 m motorcycle [S27] ⇒ 0.25 m resolution is adequate) lets the agent test "is the stripe `[y−w/2−gapLat, y+w/2+gapLat]` free for the next L metres?".
@@ -101,7 +102,7 @@ Horn events (AI honks at slower/blocking vehicles; the player's horn at AI) trig
 
 ## 6. Intersections (signal-less Dhaka style)
 ### 6.1 Control types (from graph)
-World Gen's enum, proposal pending the Architect. `uncontrolled` is the default and replaces `none`. The set is `uncontrolled`, `give_way`, `stop`, `signal`, `police`, `roundabout`. `police` is hand-directed and is a hand-authored overlay, because OSM will not tag it [the hand-signal behaviour itself is still the survey in S50]. `give_way` and `stop` are separate values. The Mirpur 10 OSM box has 5 signals (World Gen-reported for that box only).
+Schema enum [S57]: `uncontrolled` (default), `give_way`, `stop`, `signal`, `police`, `roundabout`. `police` is never emitted from OSM; it stays reserved for a hand-authored overlay that does not exist yet. Hand-signal behaviour in the surveys is still [S50]. On the Mirpur 10 box, World Gen reports 5 OSM signal nodes: 2 attach to a downstream junction within 25 m, and 3 stay edge features because the only downstream junction within 25 m is a roundabout entry [S57]. Consumer proposal, awaiting World Gen's reply: keep `control=roundabout` on those three and treat the edge features as a stop line and a phased entry (`06`).
 
 ### 6.2 Uncontrolled junction = negotiated crossing ("nudge and creep")
 Each junction has conflict zones from connector overlaps. For an agent approaching:
@@ -123,40 +124,40 @@ Each junction has conflict zones from connector overlaps. For an agent approachi
 - **Bus stops**: stopper persona pulls to curb zone (or just the edge), dwell 8–25 s [TUNE], blocks left lane partially, passengers board while moving slowly; follower agents overtake right side.
 - **Rickshaw stands/CNG stands**: queues of waiting vehicles along curb; spawn slots; entry/exit merges.
 - **Parking/double-parking**: width reduction on segment; AI reads obstacles as occupancy stripes.
-- **Market streets / alleys**: class `v0` stays the low band in §4 (5–12 km/h, **[TUNE]**). World Gen flags an alley with a width heuristic (`alley_src: heuristic`). They did not state the cutoff. Until real data exists, allowed classes are CNG, cycle rickshaw, and motorcycle. Mixed pedestrians still need a pedestrian system.
+- **Alleys**: `is_alley` only from `service=alley`, a tagged width ≤ 4.5 m, or `overlays/alley_edges.json` [S57]. The earlier `alley_src: heuristic` wording is withdrawn. The Mirpur 10 box has 0 alleys under that rule (World Gen-reported for that box). Where the flag is true, allowed classes are CNG, cycle rickshaw, and motorcycle until real class data exists. Class `v0` for a slow street stays the §4 band (5–12 km/h, **[TUNE]**).
 - **Emergency vehicles**: siren radius 60 m; others reduce speed and shift lateral by up to 1 m with 70 % probability, some ignore.
 - **Breakdowns/stalls**: 1–3 per km of busy arterial per hour [TUNE] to create obstacles (leguna stalls reported [S30]).
 - **Monsoon waterlogging**: lowers v0 and increases stalls; needs `surfaceCondition` from World Gen/weather.
 - **BRT corridor**: out of scope for the present-day opening area. `bus_brt` stays a deferred catalog entry (`01`). The lane widths in [S19] remain a reference profile only. No BRT platoon or dedicated-lane graph is part of this network.
 
 ## 8. Density & LOD optimisation
-Proposals for the dev laptop (MacBook Air M2, entry-level Apple Silicon GPU, no dedicated VRAM). All **[TUNE]**, none measured. Total traffic CPU budget ≤ 2.0 ms/frame; ≤ 80 simulated agents active (T0+T1); ≤ 8 with full physics. Per-agent millisecond sketches from the mid-range-PC draft are withdrawn.
+Architect's budget [S56], not a measurement, and not yet ratified by QA/Perf. Target machine: fanless MacBook Air M2, 8 GB unified RAM, 30 fps, 1280×720 internal, frame 33.3 ms. Traffic logic ≤ **1.0 ms** for **60** simulated vehicles, of which ≤ 12 have a full mesh and ≤ **4** are full physics. Far vehicles are kinematic lane-following. Godot physics for the full-physics tier; Jolt maturity in 4.7 is **[unverified]**. The earlier 2.0 ms / 80-agent / 8-physics / 60 Hz table is withdrawn. Radii in metres are not in that budget row, so none are stated here.
 
-| Tier | Radius from player (m) | Behaviour | Update rate | Approx. budget |
-|---|---|---|---|---|
-| T0 Full physics | 0–30 (≤8 agents; also anything touching the player) | Rigid body + tyres (`02`), full AI, damage | physics 60 Hz proposal (30 Hz fallback, see `02`); AI 10 Hz | share of the 2.0 ms proposal |
-| T1 Kinematic | 30–120 | Path-follow on corridor model (`s`,`y`,`ψ`), IDM + lateral decisions, simplified collision (capsule/OBB), visuals with fake suspension/lean | 20 Hz pos, AI 5 Hz | share of the 2.0 ms proposal |
-| T2 Edge-flow (macro) | 120–250 | per-edge queues: flow, density, mean speed; individual agents represented only as *proxy dots* (position along `s`, class, no lateral) for far visuals/impostors | 1–2 Hz | tiny |
-| T3 Statistical | > 250 / off-screen | edge density state, spawn on approach (by demand & edge capacity) | 0.2 Hz | ~0 |
+`VehicleLod` is three values [S56]. ADR-006's four crowd tiers (Statistical, Lite, Animated, Full) are the pedestrian enum, not a fourth vehicle tier. That split is recorded in `06`.
 
-- **Promotion/demotion**: agent promotes T2→T1→T0 as the player approaches (hysteresis ±10 m **[TUNE] proposal**); demotion preserves `(edge, s, y, speed, class, persona, route)` — the only state needed. T0→T1 requires zero residual rigid-body velocity discontinuity: blend 0.5 s.
-- **Spawn/despawn**: spawn behind view frustum/occluders at edge ends or curb slots; despawn when > 300 m or hidden for > 20 s (**[TUNE] proposal** for the dev laptop). Maintain density target per road class & time-of-day: `ρ_target` derived from the calibration targets (mean speed, count) rather than free parameters.
+| `VehicleLod` | Behaviour | Cap inside the 60 |
+|---|---|---|
+| `FullPhysics` | Godot physics body and tyres (`02`), near the player | ≤ 4 |
+| `Simplified` | Full mesh, not a full physics body | within the ≤ 12 full-mesh cap, together with `FullPhysics` |
+| `Kinematic` | Lane-following pose. Traffic does not write physics internals | the rest of the 60 |
+
+- **Promotion/demotion**: moves among `Kinematic`, `Simplified`, and `FullPhysics`. The distance bands are not in the Architect's traffic-budget row [S56], so the earlier T0–T3 radii are withdrawn rather than reused. Demotion keeps `(edge, s, y, speed, class, persona, route)`. Leaving `FullPhysics` must not leave a velocity jump; the blend time is still **[TUNE]** and unnamed by the Architect.
+- **Spawn/despawn**: ambient vehicles are spawned only by Traffic [S56]. The earlier despawn-at-300 m figure is withdrawn. The Architect's view distance is 300 m for the dense core and 600 m for low-detail tiles, with impostors beyond 120 m [S56]. A despawn radius inside that is not stated, so none is added here. Density still comes from the calibration targets (mean speed, count), not from a free parameter.
 - **Density control**: edges in the peak-hour state accept more agents at lower `v0`; use a **fundamental-diagram** curve `q(ρ)` per road class to cap agents per edge (jam density ≈ 150–200 veh/km/lane for cars, higher for mixed small vehicles [EST]; to be checked against studies, e.g. peak directional flow of 2 676 veh/h on one corridor [S46]).
 - **Mixed-class weights**: seed from trip shares (walking excluded): rickshaw 30.1, motorcycle 9.5, bus 9.2, CNG 6.1, car 6, leguna 1.5 [S43] — then adjust per road class (e.g., highways exclude rickshaws), per time of day. Must be re-weighted by *vehicle counts*, not trips: TBD.
 - **Visual LOD** couples to `05` (mesh/rig LODs per tier).
 - **Determinism**: per-agent RNG seeded from `(worldSeed, spawnIndex)`; sim step fixed.
-- **Streaming**: network sub-graphs load with World Gen chunks. Proposal pending the Architect (`06`): 256 m chunks, halo at least 48 m, stable int64 edge and junction ids. An agent crossing into an unloaded chunk is frozen or converted to T3. A boundary-crossing edge uses the same id in both chunks.
+- **Streaming**: 256 m chunks, 48 m halo, stable int64 ids [S57]. An agent that enters an unloaded chunk is frozen or dropped to `Kinematic` data with no body. A boundary-crossing edge keeps one id. Clipped halo is documented and not implemented. A chunk file over about 1 MB is a warning only.
 
 ## 9. Data structures (proposal)
 ```
 Agent { id, classId, personaId, state: {edge, s, y, v, ψ, vlat}, route[], tier, rng, flags }
-Edge  { id, centerline[], roadClass, speedLimit, surface, agentsSorted[],
-        nominalLaneCount, widthOverride, alley_src, allowedClasses[] }
-Junction { id, polygon, connectors[], conflicts[], control, claims[] }
-Obstacle { kind, polygon, clearanceM }
-Poi { edge, s, side }
+Edge  { id, widthL, widthR, widthL_src, widthR_src, width_override,
+        is_alley, alley_src, speed_limit_kph, clearance_m, clearance_src, clearance_verified }
+Junction { id, control, control_src, signal_approaches[] }
+Poi { type, edge, s_m, side }
 ```
-`id` on edges and junctions is int64. `widthL` / `widthR` and `widthL_src` / `widthR_src` live on the edge class, not as a profile along `s`. There is no `targetSpeed`. `control` uses `uncontrolled` instead of `none`. MRT-6 viaduct and piers are `Obstacle` polygons; `clearanceM` stays empty until hand-authored. [S55] does not provide it.
+Names match schema 1.1 [S57]. There is no `targetSpeed`. `control=uncontrolled` is the default. A signal that does not attach is `Poi.type=signal`, not a change to junction `control`. Unverified `clearance_m` is kept and not used for blocking. Restrictions with `conflicts_with_oneway` stay data and are not applied.
 
 ## 10. Calibration & metrics (what we check, from sources)
 - Mean speed per road class vs [S40,S42,S44]; speed ratio with/without rickshaws (11 vs 20 km/h [S44], −25 % speed / −30 % throughput [S45]).

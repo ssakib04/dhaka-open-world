@@ -4,7 +4,7 @@ Requests and proposals. Where the repository has already accepted a choice, that
 
 Already accepted:
 
-- **No engine** ([ADR-0002](../../TECHNICAL_DECISIONS.md)). Notes under `docs/` stay engine-neutral. `Source/` and `Content/` are not in the tree until a later ADR allows project files.
+- **Engine, for planning.** Godot 4.7.x, exact patch pinned at spike S-0. ADR-001 on `feature/architecture` `57b2845` (PR #2, open) is Accepted-by-Owner pending S-0 [S56]. Not UE5: no Chaos Vehicles, no Mass, no `IDowVehicle.h`. ADR-0002 on `develop` still says no engine is selected. This pack follows ADR-001 and records that it is not fully Accepted, and not merged, until S-0 passes.
 - **This directory** is `docs/vehicles/` on `feature/vehicles` ([`AGENT_RESPONSIBILITIES.md`](../../AGENT_RESPONSIBILITIES.md)).
 - **Opening area** ([ADR-0004](../../TECHNICAL_DECISIONS.md)): Mirpur 10, Mirpur 11, Pallabi, and Agargaon. Old Dhaka, Gulshan, Banani, and Uttara wait for Milestone 5.
 - **Milestones** ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)): Milestone 2 is real roads, a third-person player, and one drivable vehicle. Traffic is Milestone 3. Police, missions, and save/load are Milestone 4.
@@ -17,17 +17,17 @@ Orchestrator decisions (2026-12-03). These close the questions they name:
 - **Era and BRT.** Present-day Dhaka. The opening area has no BRT. `bus_brt` stays a deferred catalog entry and is out of scope until a later area.
 - **MRT Line-6.** The elevated viaduct runs through this area [S55]. World Gen's proposal, pending the Architect, is hand-authored obstacle polygons with clearance values. [S55] and that reply give no clearance metres, so the sample leaves them empty.
 - **Names and marks.** Real brand names are allowed. On-screen marks for now are the brand name plus a generic or stylized mark. Real manufacturer logos remain an open owner decision.
-- **Dev machine.** MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). Budget numbers in `02`, `04`, and `05` are unprofiled proposals for that machine. The engine is still unselected. The Architect has proposed Godot 4 rather than Unreal for this machine; that proposal is pending the owner's approval and is not an ADR.
+- **Dev machine and budget** [S56]. MacBook Air M2, 8 GB unified RAM, the only machine. Free tools only. Demo ships on Mac and Windows. Frame target: 30 fps at 1280×720 internal, upscaled. Traffic logic ≤ 1.0 ms for 60 simulated vehicles, ≤ 12 with a full mesh, ≤ 4 full physics (Godot physics; Jolt maturity in 4.7 **[unverified]**). Far vehicles are kinematic lane-following. Windows frame time is not measured on this machine (ADR-010).
 
 ## A. For the Chief Architect (id 2b4d0b4e-…)
 Decisions still open:
-1. **Engine & version** (still open under ADR-0002). The Architect has proposed Godot 4, rather than Unreal, for the Mac dev machine. That proposal is pending the owner's approval. Until an ADR accepts an engine, these interfaces stay free of engine types: no Unreal actor or interface type, and no Godot node type, in `IVehicleEntry`. Language and physics backend are still open. That choice fixes wheel-collider vs custom raycast solver, job availability for traffic, and determinism guarantees.
+1. **Engine.** Godot 4.7.x, pending S-0 [S56]. The seated hand-off stays the Gameplay method list below and does not switch to Unreal types. Godot terms are used only where the Architect defined them (`DowVehicle` node, `DowCoord`, GDExtension, `VehicleLod`). Physics backend for the four full-physics vehicles is Godot physics. Jolt in 4.7 is **[unverified]**. The fixed-timestep rate in hertz is not in ADR-010; it stays TBD.
 2. **Code layout, after an engine ADR.** `docs/vehicles/` is already the notes path. Proposed later names, only once project files are allowed: `/Source/Vehicles/`, `/Source/Traffic/`, `/Content/Vehicles/`. Confirm those names with the Chief Architect. Do not add them in a docs change.
 3. **Coordinate system**: units (assume metres), up axis, coordinate handedness, world origin and floating-origin/rebasing policy for large worlds; world size. Traffic side is already decided: left-hand. That is separate from the engine's axis convention.
-4. **Simulation loop**: fixed physics step is a proposal of 60 Hz for the MacBook Air M2, with a 30 Hz fallback before raising the full-physics count (`02`). Threading model, and whether AI/traffic runs in jobs, are still open. Frame budget proposal: ≤ 2.0 ms CPU for traffic and ≤ 8 full-physics vehicles (`04`). Unprofiled.
+4. **Simulation loop.** Fixed timestep, rate unnamed [S56, ADR-010]. The 60 Hz proposal is withdrawn. Frame budget is 33.3 ms (30 fps). Traffic logic ≤ 1.0 ms for 60 simulated vehicles (`04`). Whether traffic runs in jobs is still open. `set_control` is main-thread in the Architect's header.
 5. **Data format** for definitions (proposal: JSON/YAML `VehicleDef`, hot-reloadable), asset pipeline format (glTF/FBX), naming convention.
-6. **Streaming model.** World Gen's proposal, pending the Architect: chunks of 256 m with a halo of at least 48 m; a junction polygon that touches a chunk is fully present in both neighbouring chunks; a boundary-crossing edge keeps the same stable int64 directed-edge id in both chunks. Junction ids are stable int64 too. Load/unload callbacks are still open. Details are in §B.
-7. **Shipping platform** beyond the dev laptop is still open. The dev machine is a MacBook Air M2. Poly, texture, agent, and physics-step figures in `05` / `04` / `02` are proposals for that machine (entry-level Apple Silicon GPU, no dedicated VRAM).
+6. **Streaming.** Schema 1.1 [S57]: 256 m chunks, 48 m halo, stable int64 ids, the same edge id on both sides of a boundary, full junction polygons in every chunk they touch. Clipped halo is documented and not implemented. A chunk over about 1 MB gets `chunk_size_warnings` only. Runtime load callbacks are still not part of the file.
+7. **Platforms.** Demo ships on Mac and Windows [S56]. Dev and the budget machine are the 8 GB M2 Air. Windows performance is not measured here (ADR-010). No platform-specific APIs outside `libs/dow_core/platform/`.
 8. **Input and camera — decided.** Names and signatures are Gameplay's, from PR #1 at `78127f2`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. Seated look is handed-over input. The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. The Milestone 2 test actor is `DowSandboxVehicle`. The entry-contract section below is the copy this pack follows. The old proposal that Vehicles owns the driving controller from the start is withdrawn.
 9. **Event bus / interfaces** to other systems: pedestrians, police/wanted, missions, audio, save/load, weather, damage VFX.
 10. **Networking.** Milestone 2 is offline single-player (assumption). Determinism in `02` has to satisfy that assumption for Milestone 2. A later networked game is not decided here.
@@ -41,7 +41,7 @@ Copied from Gameplay's `docs/gameplay/interaction-and-vehicle-flow.md` on `featu
 
 `DowSandboxVehicle` is the minimal drivable CNG-based test vehicle that implements `IInteractable` and `IVehicleEntry`. Gameplay's Milestone 2 task M2-7 depends on this actor. Gameplay does not build a stand-in driving controller or a stand-in vehicle camera for that test. The driving controller and the vehicle camera hooks on this actor start when `HandOverInput` returns and stop on `ReleaseInput`.
 
-The name is engine-neutral. If an ADR later accepts Unreal, the type would be `ADowSandboxVehicle`. If an ADR accepts Godot, it would be a `DowSandboxVehicle` scene or class. Neither spelling is the contract. The contract is the method list below.
+`DowSandboxVehicle` is the Milestone 2 test body that implements this hand-off. The Architect's Godot adapter name for the public surface is a `DowVehicle` node [S56]. Those two names are not merged in this pack; see Conflicts. The method list below stays the Gameplay contract. It is not rewritten as Unreal types, and it is not rewritten as the Architect's `IVehicle::request_enter` / `exit`.
 
 ### Methods this pack implements
 
@@ -60,65 +60,58 @@ The vehicle side writes the parked on-foot pawn's transform between `HandOverInp
 
 PR #1 also names `CanEnter(playerId, seat) -> bool`, `CancelEnter(playerId)`, `GetSeatWorldPose(seatId)`, `OnExitCommitted(playerId)`, and `ForceExit(playerId, fallbackPose?)`. `DowSandboxVehicle` uses those names as written there. `CancelEnter` is illegal after `HandOverInput` without an exit. `MaxEnterSpeed` is still unset; this note does not pick a number. Gameplay does not write `ControlState`. After `HandOverInput`, the driving controller on `DowSandboxVehicle` fills throttle, brake, steer, handbrake, horn, and gear request from the devices it owns (`02`).
 
-## B. For World Generation (id 18b7bba1-…): road graph requirements
+## B. Road graph `dow-road-graph/1.1`
 
-The field list below is the export World Gen proposed after measuring the Mirpur 10 OSM box. It is a **proposal pending the Architect**, not an accepted ADR. Traffic in `04` reads these fields. `targetSpeed` is dropped; class speed defaults in `04` §4 are what agents use.
+Source: World Generation, `docs/architecture/road-graph-export-feasibility.md` section 9, commit `5a0d42d` (PR #8) [S57]. Section 9 is the contract this pack consumes. It is not an ADR. The Chief Architect may still override it. Where sections 1–8 of that note disagree with section 9, section 9 wins. `libs/dow_traffic_logic` is written against this JSON and its fixtures, engine-free.
 
-### B1. Entities
-**Ids and manifest.** Directed-edge ids and junction ids are stable int64. The manifest carries `drivingSide: "left"`.
-**Chunks.** 256 m chunks. Halo at least 48 m. A junction polygon that touches a chunk is stored in full in both neighbouring chunks. An edge that crosses a chunk boundary keeps the same directed-edge id in both chunks.
-**Edge** (directed): `id` (int64), `fromNode`, `toNode`, `centerline` (3D polyline), `oneWay`, `roadClass`, `speedLimit` when a source has one (no `targetSpeed`), `surface`, `nominalLaneCount` only as a hint where a lanes tag exists. v1 width is not a profile along `s`. Each edge class has constant `widthL` and `widthR`: usable carriageway width, not lane width. Each has a provenance flag `widthL_src` and `widthR_src`. An optional per-edge `widthOverride` replaces those class constants on that edge when it is present. The reply does not list the provenance vocabulary and does not give class widths, so this note leaves both unset.
-**Alleys.** Flagged by a width heuristic with `alley_src: heuristic`. Until real data exists, an alley allows only `cng_auto`, `cycle_rickshaw`, and `moto_125`. The reply does not state the width cutoff, so none is written here.
-**Junction.** `id` (int64), polygon, `control` enum: `uncontrolled` (default; this replaces `none`), `give_way`, `stop`, `signal`, `police`, `roundabout`. `police` is hand-directed and is a hand-authored overlay, because OSM will not tag it.
-**MRT-6.** Viaduct and piers are hand-authored obstacle polygons with clearance values. [S55] still has no clearance metres, pier size, or pier spacing. This note does not fill those values.
-**POIs.** Snapped as `(edge, s, side)`. Turn restrictions, `give_way` features, and `traffic_calming` are still to come from World Gen; they are not in this v1 sample.
-**Mirpur 10 OSM box, World Gen-reported for that box only** (not a city-wide figure, and not an `[SRC]`/`[EST]` from `07`): 146 vehicle ways; lanes tagged on 16%; maxspeed on 7.5%; width on 2.7%; surface tagged on 95%; 5 signals; 8 crossings; 5 bus stops; no median objects in OSM.
+### B1. Facts from schema 1.1
+- **Version.** `schema: "dow-road-graph/1.1"` and `schema_version: "1.1"` are on the manifest and on every chunk. The verifier fails if they are missing or disagree.
+- **Manifest.** `drivingSide: "left"`. Chunk size 256 m. Halo 48 m.
+- **Ids.** Directed-edge id is a positive int64, packed from the OSM way id, segment position, and direction. Junction id is the OSM node id. The same edge id is used in every chunk the edge touches. v1.1 does not clip edge geometry.
+- **Signals.** An approach signal attaches to the one downstream junction within 25 m, and only that junction: `control=signal`, `control_src="inferred_from_signal_node"`. Otherwise it stays an edge feature, a POI with `type=signal` (`edge`, `s_m`). The signal node itself stays `kind=through`, `control=uncontrolled`. This pack does not rename that POI to `kind=signal`; the schema uses `type`.
+- **Restrictions.** Kept as data. If a restriction conflicts with oneway tags, `conflicts_with_oneway` is true, `resolved` is false, and the edges stay null. They are not inverted and not applied.
+- **Alleys.** `is_alley` is set only from `service=alley` (`alley_src="osm_tag"`), a tagged OSM width ≤ 4.5 m (`alley_src="osm_width"`), or `overlays/alley_edges.json` (`alley_src="authored"`). Class-default widths never set the flag. The earlier `alley_src: heuristic` proposal is withdrawn. On the Mirpur 10 box this rule yields 0 alleys (World Gen-reported for that box). Where the flag is true, traffic still allows only CNG, cycle rickshaw, and motorcycle until real class data exists.
+- **Clearance.** OSM `maxheight` becomes `clearance_m` plus `clearance_src` plus `clearance_verified`. Outside 3–8 m, `clearance_verified` is false: keep the number, do not use it for blocking. A sourced overlay obstacle with a numeric `clearance_m` overrides intersecting edges (`clearance_src="obstacle_overlay"`). The shipped overlay is empty. [S55] still has no pier size or spacing.
+- **Widths.** `widthL` / `widthR` are usable carriageway width, constant along the edge, not a lane width and not a profile. Provenance is `widthL_src` / `widthR_src` (`osm_width`, `osm_lanes_x_class_lane_width`, or `class_default`). `width_override` is null or `{widthL, widthR, source, verified}`. The earlier "one constant per edge class only" wording is replaced by this per-edge rule.
+- **Halo clip.** If a chunk file exceeds about 1 MB, the exporter records `chunk_size_warnings`. The clipped-halo follow-up (full geometry for the nearest 48 m; edges beyond the first junction past that as clipped geometry plus ids) is documented and **not implemented**. v1.1 still writes full unclipped halo geometry. No Mirpur 10 chunk reached 1 MB (World Gen-reported for that box).
+- **POIs** snap as `(edge, s_m, side)`. Turn restrictions are in the file as data (see above). `give_way` and `traffic_calming` are POI or control values when the query contains them; on this box World Gen reports zero of each. They are not invented for other districts.
+- **Mirpur 10 box only** (World Gen-reported, not `[SRC]`/`[EST]`, not city-wide): 146 vehicle ways; lanes tagged on 16%; maxspeed on 7.5%; width on 2.7%; surface tagged on 95%; 5 signals; 8 crossings; 5 bus stops; no median objects in OSM.
 
-### B2. Behavioural semantics we need World Gen to respect
-- **Lane-less reality.** Lane tags are sparse on the Mirpur 10 box (16% of vehicle ways, World Gen-reported for that box only). `nominalLaneCount` is a hint where the tag exists. Agents may still use any lateral offset inside `widthL`/`widthR` (`04`).
-- **Alleys.** World Gen flags them with the width heuristic (`alley_src: heuristic`). Allowed classes until real data exists: CNG, cycle rickshaw, motorcycle.
-- **Left-hand traffic** (project decision). The manifest field is `drivingSide: "left"`. Directed edges and connector turns follow it. The near turn is the left turn.
-- **MRT Line-6** through Pallabi, Mirpur 11, Mirpur 10, and Agargaon is an elevated viaduct [S55], including the published run along the west side of Rokeya Sarani. In the graph it is hand-authored obstacle polygons with clearance values, not a surveyed cross-section from [S55].
-- Connectivity: a junction polygon is whole in every chunk it touches; boundary edges do not change id.
+### B2. Consumer proposal awaiting World Gen
+On the Mirpur 10 box, 3 of 5 signal nodes stay edge features because the only downstream junction within 25 m is a roundabout entry, and `control` stays `roundabout` [S57]. Section 9.12 left open whether the consumer would rather set `control=signal` on those entries.
 
-### B3. Runtime API wanted from World Gen
-- `QueryNearestEdge(position) → (edgeId, s, lateralOffset)`.
-- `SampleEdge(edgeId, s) → position, tangent, bounds, surface`.
-- `GetEdgesInRadius(position, r)`.
-- Chunk events: `OnEdgeChunkLoaded/Unloaded(chunkId, edgeIds)`. Edge ids in those events are the stable int64 ids, identical on both sides of a boundary.
-- Optional dynamic changes: road closures, construction, waterlogging.
-- Still to come from World Gen, not in the v1 sample: turn restrictions, `give_way` features, and `traffic_calming`.
+**Proposal from this pack, not yet a reply from World Gen:** keep `control=roundabout` for those three. Treat the edge features as a stop line and a phased entry. Do not overwrite `roundabout` with `signal`.
 
-### B4. Proposed minimal graph JSON
-Proposal pending the Architect. Widths, chainage, and clearance are null because the World Gen reply did not give those metres. Sample ids are int64-shaped placeholders, not OSM ids. `control: "uncontrolled"` replaces the old `none`.
-```jsonc
-{ "version": 1,
-  "manifest": { "drivingSide": "left", "chunkM": 256, "haloMinM": 48 },
-  "classWidths": {
-    "arterial": { "widthL": null, "widthR": null, "widthL_src": null, "widthR_src": null }
-  },
-  "edges": [
-    { "id": 101, "from": 5, "to": 8, "class": "arterial", "oneWay": false,
-      "centerline": [[x,y,z], ...],
-      "widthOverride": null,
-      "nominalLanes": null, "speedLimitKph": null, "surface": null },
-    { "id": 220, "from": 8, "to": 11, "class": "alley", "oneWay": true,
-      "centerline": [[x,y,z], ...], "alley_src": "heuristic",
-      "allowedClasses": ["cng_auto", "cycle_rickshaw", "moto_125"],
-      "widthOverride": null }
-  ],
-  "nodes": [
-    { "id": 5, "polygon": [[x,y],...], "control": "uncontrolled",
-      "connectors": [ {"from": 101, "to": 203, "path": [[x,y,z],...] } ] },
-    { "id": 8, "polygon": [[x,y],...], "control": "police", "connectors": [] }
-  ],
-  "obstacles": [
-    { "kind": "mrt6_viaduct", "polygon": [[x,y],...], "clearanceM": null },
-    { "kind": "mrt6_pier", "polygon": [[x,y],...], "clearanceM": null }
-  ],
-  "poi": [ { "type": "bus_stop", "edge": 101, "s": null, "side": "left" } ] }
+### B3. Shape the libs read
+Field names are the schema's. Values below are empty on purpose. Measured rows live in the world-gen export, which is gitignored.
+```json
+{
+  "schema": "dow-road-graph/1.1",
+  "schema_version": "1.1",
+  "chunk": { "size_m": 256.0, "halo_m": 48.0 },
+  "edges": [{
+    "id": null,
+    "widthL": null, "widthR": null,
+    "widthL_src": null, "widthR_src": null,
+    "width_override": null,
+    "is_alley": false, "alley_src": null,
+    "clearance_m": null, "clearance_src": null, "clearance_verified": null
+  }],
+  "nodes": [{ "id": null, "control": "uncontrolled", "control_src": null }],
+  "pois": [{ "type": "signal", "edge": null, "s_m": null, "side": null }],
+  "restrictions": [{ "conflicts_with_oneway": true, "resolved": false }]
+}
 ```
-`police` on node 8 is the hand-authored overlay. `obstacles` are the hand-authored MRT-6 viaduct and pier polygons; `clearanceM: null` means the reply did not include a clearance number. A POI is snapped as `(edge, s, side)`. `widthL` / `widthR` are usable carriageway widths for that class, not lane widths. `widthOverride` is this sample's name for the optional per-edge override. `chunkM` and `haloMinM` hold the 256 m chunk and the minimum 48 m halo. World Gen named `drivingSide`, `widthL`, `widthR`, `widthL_src`, `widthR_src`, `alley_src`, the control enum, and the POI triple. The other keys above are labels for that proposal, pending the Architect.
+The manifest repeats `schema`, `schema_version`, and `drivingSide: "left"`.
+
+## Conflicts (not resolved here)
+- **Entry names.** Gameplay PR #1 uses `IVehicleEntry`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`, and seated look is handed over. The Architect's header [S56] uses `IVehicle::request_enter(DowId, Seat)`, `exit(DowId)`, and `set_control(VehicleControl)`. `VehicleControl` is throttle, brake, steer, handbrake, and gear. It has no horn and no look. This pack keeps the Gameplay hand-off. It does not silently rename it to the header.
+- **Node name.** Milestone 2 test body: `DowSandboxVehicle`. Architect's Godot node: `DowVehicle`.
+- **Who owns the seated camera.** ARCHITECTURE.md §5 lists camera and input under Gameplay, with no seated exception. The orchestrator hand-off gives vehicle camera hooks to Vehicles after `HandOverInput`. Both statements are left standing.
+- **LOD enums.** `VehicleLod` is `Kinematic`, `Simplified`, `FullPhysics`. ADR-006's crowd tiers are Statistical, Lite, Animated, Full. Traffic vehicles use `VehicleLod` only.
+- **ADR status.** ADR-0002 on `develop` says no engine. ADR-001 on the open architecture branch says Godot 4.7.x, Accepted-by-Owner pending S-0. The road-graph note's older section 8 still cites ADR-0002; section 9 is the graph contract.
+- **Schema file.** INTEGRATION_GUIDELINES.md §3.1 names `road_graph.v0.schema.json`. The implemented contract is `dow-road-graph/1.1` in the feasibility note. No `data/schemas/` file for 1.1 was on commit `5a0d42d`. Libs should follow 1.1 until the Architect publishes the schema file.
+- **Physics step.** ADR-010 requires a fixed timestep and does not name the rate. The 60 Hz figure is withdrawn, not replaced with a new guess.
 
 ## C. For GTA-1 (orchestrator)
 1. **Era — decided:** present-day Dhaka. The opening area has no BRT. `bus_brt` (the never-bought 18 m fleet [S19,S20,S22]) stays a deferred catalog entry, out of scope until a later area. MRT Line-6 is in service through this area [S55] and is a viaduct constraint, not a road vehicle.

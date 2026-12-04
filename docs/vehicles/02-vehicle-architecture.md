@@ -1,12 +1,12 @@
-# 02 — Vehicle architecture (engine-agnostic)
+# 02 — Vehicle architecture (Godot 4.7.x, pending S-0)
 
-Scope: physics model, per-class handling, damage, data schema, runtime structure. Written so it can be implemented in any engine with rigid bodies + ray/shape casts (Unity, Unreal/Chaos, Godot, custom). Engine choice is pending from the Chief Architect ([ADR-0002](../../TECHNICAL_DECISIONS.md): no engine is selected). The Architect has proposed Godot 4 rather than Unreal for the Mac dev machine; that proposal is pending the owner's approval and is not an ADR. These notes stay engine-neutral and do not use Unreal types in the entry interface. Budget figures below are **[TUNE] proposals** for the dev machine, a MacBook Air M2 (entry-level Apple Silicon laptop GPU, unified memory, no dedicated VRAM). They are not measurements. Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`.
+Scope: physics model, per-class handling, damage, data schema, runtime structure. The runtime is **Godot 4.7.x** (exact patch pinned at spike S-0), Owner-approved pending S-0 [S56]. Not Unreal Engine 5: no Chaos Vehicles and no Mass. Near vehicles use Godot physics. Jolt is an option whose maturity in 4.7 is **[unverified]** [S56]. Far vehicles are kinematic lane-following. The earlier 60 Hz / ≤ 8 full-physics / 2.0 ms proposals are withdrawn. Design values are **[TUNE]** or **[EST]** unless tagged `[S#]`. Machine and frame budgets are the Architect's [S56], not measurements from this pack.
 
 ## 1. Goals
 1. Arcade-realistic: believable weight transfer, load-dependent acceleration, roll risk for tall vehicles — but forgiving at the 5–60 km/h speeds that dominate Dhaka.
 2. One model, many classes: all vehicles are data (`VehicleDef`) on top of the same solver. 3-wheelers, 2-wheelers and rickshaws are variants, not separate code paths where possible.
-3. Cheap enough for the dev laptop: proposal **≤ 8** simultaneous full-physics vehicles **[TUNE]**; everything else uses the kinematic traffic LOD from `04`.
-4. Deterministic enough for replays/net later: fixed timestep, no frame-dependent randomness.
+3. At most **4** vehicles on full Godot physics at once [S56]. The other simulated vehicles are kinematic lane-following (`04`).
+4. Fixed timestep, so behaviour does not depend on frame rate [S56, ADR-010]. The rate in hertz is not named in that ADR. The earlier 60 Hz proposal, and its 30 Hz fallback, are withdrawn. The rate stays TBD until S-0. Milestone 2 is offline single-player (`06` §A.10).
 
 ## 2. Layers
 
@@ -25,8 +25,8 @@ Presentation (wheel/steer/body-roll visuals, audio, VFX)
 
 Player driving input, including seated look, enters this stack only after `HandOverInput(playerId, seatId)` returns (`03` §4, `06`). `SuspendInput(playerId)` zeros that input and holds the vehicle camera hooks. `ResumeInput(playerId)` restores them while the player is still seated. `ReleaseInput(playerId)` drops them. From `HandOverInput` until `ReleaseInput`, this module writes the parked on-foot pawn's transform. AI traffic does not use `IVehicleEntry`.
 
-Fixed physics step: **60 Hz** (16.67 ms) **[TUNE] proposal** for the MacBook Air M2. If a profile on that machine misses the frame, the fallback proposal is **30 Hz** before raising the full-physics count. Substep tyres ×2 when wheel slip > threshold. Neither rate has been measured.
-Units: SI. World up-axis and coordinate handedness still follow the Chief Architect. Traffic is **left-hand** (project decision: Bangladesh drives on the left). Catalogued vehicles that list RHD match that rule (Tata Yodha [S36]; the BRT plan's right-hand-drive buses [S19]).
+Physics integration for the ≤ 4 full-physics vehicles is Godot physics. Jolt maturity in Godot 4.7 is **[unverified]** [S56]. Substep tyres ×2 when wheel slip > threshold remains a **[TUNE]** idea; it is not an Architect budget.
+Units: SI in these notes. Data and `libs/` use a local ENU frame in metres, float64, X=East, Y=North, Z=Up (ADR-007, Proposed) [S56]. The Godot adapter converts to Y-up, −Z-forward, single precision in one place (`DowCoord`). Traffic is **left-hand**. Catalogued vehicles that list RHD match that rule (Tata Yodha [S36]; the BRT plan's right-hand-drive buses [S19]). The manifest field is `drivingSide: "left"` [S57].
 
 ## 3. Rigid body & mass properties
 - Per vehicle: total mass `m`, CoM position `(x_wb_frac, h_com)`, inertia tensor from box approximation `I = m/12·(w²+h², l²+h², l²+w²)` scaled by `inertiaScale` [TUNE] 0.8–1.2.
@@ -124,11 +124,24 @@ Goals: readable, cheap, class-appropriate, non-grisly. NPC vehicles in LOD>0 don
 }
 ```
 
-## 12. Runtime structure (proposal)
-- `VehicleDef` assets (data) → `VehicleInstance` (state) → `VehicleSolver` (system, runs fixed-step) → `VehicleView` (visuals).
-- Controllers: `ControlState` (throttle, brake, steer, handbrake, horn, gear request) is filled by this module's driving controller only after `HandOverInput(playerId, seatId)` returns. Seated look is part of that handed-over input and feeds the vehicle camera hooks, not a Gameplay camera profile. `RequestEnter` only reserves the seat. Until `HandOverInput` returns, Gameplay owns on-foot control, interaction, and entry/exit (`IInteractable` / `IVehicleEntry`), and this module must not simulate driving input. `DowSandboxVehicle` is the Milestone 2 actor that implements those methods (`06`). AI traffic uses `AIController` (from `04`); cutscenes use `ScriptedController`. `SuspendInput` / `ResumeInput` / `ReleaseInput` are how Gameplay changes that ownership after the handover. Between `HandOverInput` and `ReleaseInput`, this module writes the parked on-foot pawn's transform, and `ReleaseInput` writes the exit pose once.
-- LOD of simulation: **FullPhysics** (proposal ≤ 8 near the player, **[TUNE]**), **Kinematic** (follow path + simple collision), **Statistical** (no entity). Handoff rules in `04 §8`. Both Full & Kinematic share the same `VehicleDef` so swaps preserve size/mass/class.
-- Performance proposal (**[TUNE]**, unprofiled, dev laptop): all full-physics vehicles together stay within **2.0 ms** CPU/frame. The earlier mid-range-PC sketch (0.08 ms × 30 vehicles) is not the target.
+## 12. Runtime structure
+Layering uses the Architect's terms [S56]. Engine-free logic comes first and is tested against the road-graph JSON and fixtures, with no Godot headers in `libs/`.
+
+| Layer | Path | What it is |
+|---|---|---|
+| Engine-free API | `libs/dow_vehicle_api/` | C++20 header `include/dow/vehicle.h`. No engine headers, no `godot-cpp`. |
+| Engine-free traffic | `libs/dow_traffic_logic/` | Lane-graph logic. Same rule: no engine headers. |
+| GDExtension | `extensions/vehicle/`, `extensions/traffic/` | C++ adapters. Binaries are built, not committed. |
+| Godot modules | `game/modules/vehicle/`, `game/modules/traffic/` | GDScript and scenes. |
+| Assets | `game/assets/vehicles/` | Small binaries only. |
+| Notes | `docs/vehicles/` | This pack. |
+
+No platform-specific APIs outside `libs/dow_core/platform/` (Architect-owned). Public API for Architect review: `IVehicle`, `IVehicleFactory`, `ITrafficQuery`. Vehicle must not read tiles directly; Traffic must not place roads [S56].
+
+- `VehicleDef` stays data. The Godot physics body exists only for `VehicleLod::FullPhysics`.
+- Driving input reaches this module only after `HandOverInput` (`03`, `06`). Seated look is part of that hand-off. `RequestEnter` only reserves the seat. Between `HandOverInput` and `ReleaseInput`, this module writes the parked on-foot pawn's transform. The name clash between that Gameplay contract and `IVehicle::request_enter` / `set_control` is recorded in `06` and is not resolved here.
+- LOD is the Architect's `VehicleLod`: `Kinematic`, `Simplified`, `FullPhysics` [S56]. At most 4 vehicles are `FullPhysics`. Far vehicles are `Kinematic` lane-following. Traffic drives a vehicle only through `set_control`, or by a kinematic pose update, never by writing physics internals.
+- Frame target [S56]: 30 fps, 1280×720 internal, upscaled, on a fanless MacBook Air M2 with 8 GB unified RAM. Traffic logic budget is ≤ 1.0 ms for 60 simulated vehicles (`04`). The earlier ≤ 8 full-physics and 2.0 ms figures are withdrawn. None of this has been measured; S-0 has not been run.
 
 ## 13. Validation plan (once playable)
 - Top speed and 0–40 km/h targets vs data (CNG: 63–65 km/h [S2,S3], 0–40 ≈ 9 s [EST]).
