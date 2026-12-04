@@ -1,0 +1,40 @@
+name: QA T1
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: qa-t1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: T1 ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Record runner OS, CPU, and RAM
+        run: python tools/qa/ci/print_runner_info.py --out runner-info.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runner-info-t1-${{ matrix.os }}
+          path: runner-info.txt
+          retention-days: 14
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check -r tests/requirements.txt
+      - name: Unit and data-pipeline tests
+        run: python -m pytest tests/qa -q

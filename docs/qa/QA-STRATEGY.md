@@ -4,9 +4,9 @@
 | --- | --- |
 | Owner | QA & Performance Engineer |
 | Reports to | GTA-1 |
-| Ownership paths (in-repo) | `docs/qa/` and `tests/` only, per `AGENT_RESPONSIBILITIES.md` |
+| Ownership paths (in-repo) | `docs/qa/`, `tests/`, `tools/qa/`, `.github/workflows/`, `config/perf/`. `AGENT_RESPONSIBILITIES.md` on this branch still lists only `docs/qa/` and `tests/`. `docs/architecture/module-boundaries.md` on `feature/architecture` at `57b2845` adds the wider set. That file is not on `develop`. |
 | Intended work branch | `feature/optimization` |
-| Status | **Draft, engine-agnostic.** On `feature/optimization` for review. Not a project decision until the pull request merges (`ADR-0001`). The engine has not been chosen (`ADR-0002`). Revise after the Chief Architect accepts an engine ADR. |
+| Status | **Draft.** On `feature/optimization` for review. Godot 4.7.x is Accepted-by-Owner pending spike S-0 (ADR-001 on `feature/architecture` at `57b2845`, not merged). Bootstrap ADR-0002 on `develop` still says no engine is selected. This page follows the pending ADR. It is not a project decision until the pull request merges. |
 | Grounding | Remote survey on 2026-12-04, Asia/Dhaka (UTC+6), re-checked after the bootstrap commit landed |
 
 ## Grounding (what this is based on)
@@ -19,7 +19,7 @@ A read-only survey of [github.com/ssakib04/dhaka-open-world](https://github.com/
 - The tree is documents plus placeholder directories. `ADR-0002` (Accepted, 2026-12-03) states that no game engine is selected and that engine project files stay out until a later ADR accepts an engine. GitHub `language` was `null` on the earlier repo metadata check.
 - `docs/qa/README.md` and `tests/README.md` exist as placeholders. The QA placeholder says “No plans have been written yet.” The tests placeholder says there is no harness yet. Those statements were still true **on the remote** at the last `ls-remote` / `git show` check of `813d152`. This landing adds the plans and replaces that QA placeholder sentence with an index. `tests/README.md` is unchanged.
 - A landing re-check (`git fetch origin`, then `git ls-remote --heads origin`, 2026-12-04 Asia/Dhaka) found the heads above still at `813d152`, except `feature/gameplay` at `a5ae059068bf58a0a124d7d500ea869e89cda315` (“Add Milestone 2 gameplay design docs.”). That commit is not on `develop` or `feature/optimization`. This plan was checked against the bootstrap documents at `813d152`, not against that unmerged branch.
-- No GitHub Actions workflows were present when `list_workflows` was queried earlier on 2026-12-04 (before bootstrap). Workflows were not re-listed after bootstrap; the bootstrap tree contains no `.github/` path. Treat CI as **absent unless a later commit adds it**.
+- No GitHub Actions workflows were present when `list_workflows` was queried earlier on 2026-12-04 (before bootstrap). Workflows were not re-listed after bootstrap; the bootstrap tree contains no `.github/` path. Later commits on this branch add `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5`. A workflow file is not a green run. See `CI-TIERS.md`.
 - `ARCHITECTURE.md` says performance budgets should be defined only after a playable prototype can be measured. `INTEGRATION_GUIDELINES.md` requires reviewed pull requests after bootstrap, forbids later direct pushes to `main`, and says tests must pass before merge once a harness exists.
 
 This document is a **plan**. It is not evidence that any test layer, CI job, or performance run exists. Claims about tests, commits, or pushes must follow `HONESTY-RULES.md`. Per `ADR-0001`, these plans are not project decisions until the pull request that contains them is merged.
@@ -93,10 +93,10 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 
 ### 2.5 Performance
 
-- **What:** Repeatable runs against the budgets in `PERFORMANCE-BUDGET.md` (FPS and frame time, one unified-memory budget, streaming hitches, Metal submissions, traffic and NPC density, and a sustained-load soak). The proposed reference machine is the owner’s MacBook Air M2 (Apple silicon, integrated GPU, unified memory, passive cooling, Metal). That choice is a QA constraint for the budget template, not an accepted platform ADR.
-- **When it applies:** After a measurable playable prototype exists. This matches `ARCHITECTURE.md`: “Define performance budgets only after a playable prototype can be measured.”
-- **Pass criteria (planned):** Metrics come from an actual run on that MacBook Air M2, with the configuration read from the machine, on a named commit SHA, over the sustained window rather than a short burst, and are compared to an **accepted** budget. A free CI runner is not that machine. Its result stays labelled “CI runner only” until a real M2 run calibrates it.
-- **Honesty:** A document of target numbers is not a performance test. All numbers in `PERFORMANCE-BUDGET.md` are proposed assumptions. No measurement has been taken, and nothing in that file is a claim about M2 performance. They are not merge gates. See `HONESTY-RULES.md`. Profiling stays on free tools (Xcode Instruments, the engine’s built-in profiler, and the other free tools named in the budget).
+- **What:** Repeatable runs against `config/perf/budgets.json` (30 fps at 1280×720, 15 minute heat-soak, one 3 GiB unified-memory cap, Godot Forward+ on the spike). The reference machine is the owner's MacBook Air M2 with 8 GB unified RAM. Metal is the Mac graphics API. Windows is not measured here.
+- **When it applies:** After a measurable playable prototype exists, and for S-0 only as the spike scene. `ARCHITECTURE.md` on `develop` still says to define budgets only after a prototype can be measured. The JSON stays proposed until S-0 ratifies it.
+- **Pass criteria (planned):** Metrics come from `tools/qa/perf_run` on that Mac, over the heat-soak, on a named commit, and are compared only after the budget is accepted. A free CI runner is not that machine. Headless and stub JSON is synthetic.
+- **Honesty:** No measurement has been taken. Nothing here is an M2 or Windows performance claim. Profiling stays free (Godot monitors, Xcode Instruments, Metal HUD, `powermetrics`). See `HONESTY-RULES.md` and `S0-SPIKE-PLAN.md`.
 
 ### 2.6 Outside the automated pyramid (still required for release confidence)
 
@@ -106,7 +106,7 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 
 ## 3. CI approach (headless builds)
 
-The bootstrap tree at `813d152` has no `.github/` workflows. The following is the intended approach, to be implemented after the engine ADR and a CI-runnable (preferably headless) build path are known. `INTEGRATION_GUIDELINES.md` already requires that, once a harness exists in `tests/`, it must pass on the pull request before merge, and that the command should eventually be required in continuous integration.
+Workflows `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5` are described in `CI-TIERS.md`. They use free GitHub-hosted runners and a checksum-pinned Godot 4.7.2 editor. They are not evidence of a green check until a run for the commit is read. `game/project.godot` is skipped with a printed message while Gameplay has not added it. The S-0 spike is the project those Godot jobs run.
 
 ### 3.1 Principles
 
@@ -125,7 +125,7 @@ The bootstrap tree at `813d152` has no `.github/` workflows. The following is th
 3. **Data-pipeline validation** — on changed data, plus a periodic full-world pass; include licence-register presence where catalogue files are added.
 4. **Headless (or documented-lab) build** — produce an artifact from the PR commit.
 5. **Integration and smoke** — boot that artifact; run the smoke script appropriate to the milestone.
-6. **Perf smoke** — on every PR only if it is cheap and stable; otherwise nightly or on-demand against a named scene in the opening district. A result that counts against `PERFORMANCE-BUDGET.md` is a sustained-window run on the owner’s MacBook Air M2, and only after those numbers are accepted. While they remain proposed, do not compare. A hosted-runner sample is “CI runner only” and is not a burst substitute for the soak.
+6. **Perf smoke** — not a CI tier. The heat-soaked Mac run is T3, local only. Hosted runners do not compare against `PERFORMANCE-BUDGET.md`. Proposed numbers are not gates.
 
 ### 3.3 Branching (repo policy plus GTA-1 direction)
 
@@ -144,7 +144,7 @@ A change is done only when all of the following are true, or explicitly waived w
 1. The change does what the ticket or brief asked, **in the committed code or docs**, not only in a chat message. (`ADR-0001`: the repository is the source of truth.)
 2. Relevant pyramid layers have **actually been run** on the change’s commit (or a clearly identified successor SHA), and the output is linked or pasted — once a harness exists. Until then, the author writes what they verified by hand, and the reviewer checks that statement (`INTEGRATION_GUIDELINES.md`). “Should pass” is not done.
 3. New behaviour has coverage at the lowest layer that can catch a regression, or the PR records a written reason why not.
-4. No new denylisted errors. No unexplained performance or memory regression against an **accepted** budget (proposed numbers are not yet gates). No measurement has been taken on the MacBook Air M2. A short burst on another computer is not that result, and the memory check is the single unified-memory budget, not a separate VRAM cap.
+4. No new denylisted errors. No unexplained performance or memory regression against an **accepted** budget (proposed numbers are not gates). No measurement has been taken. The memory check is the single 3 GiB unified-memory cap, not a separate VRAM cap.
 5. Docs this role owns (`docs/qa/`, `tests/`) are updated if the change alters how we test or measure.
 6. The merge-gate checklist below is completed with evidence, not just ticks.
 7. The change stays inside owned paths, or other path owners are included as required by `INTEGRATION_GUIDELINES.md`.
@@ -168,29 +168,26 @@ Tick only what was verified. Point at evidence for each item. See `DELIVERABLE-R
 - [ ] Integration and/or smoke ran if the change can affect boot, streaming, the player, vehicles, NPCs, save/load, or input (and those systems exist in the milestone under test).
 - [ ] Bugs introduced by this change are filed with `BUG-REPORT-TEMPLATE.md`, or the change is blocked.
 
-**Performance** (only after budgets are accepted and a harness exists)
+**Performance** (only after budgets are ratified and a harness exists)
 
-- [ ] A sustained-window run on the owner’s MacBook Air M2 was recorded with a free tool, or a justified waiver is recorded (“no runtime path touched”). A burst-only capture does not tick this.
-- [ ] The memory figure is the shared unified-memory budget. No separate VRAM gate is applied.
-- [ ] No unacknowledged breach of accepted budgets. Proposed M2 figures are not gates, and no measurement has been taken yet.
+- [ ] A heat-soaked `perf_run` JSON from the owner's MacBook Air M2 is attached, or a justified waiver is recorded. Stub and headless JSON do not tick this.
+- [ ] The memory figure is the shared 3 GiB cap. No separate VRAM gate is applied.
+- [ ] No unacknowledged breach of an accepted budget. Proposed figures are not gates. No measurement has been taken yet.
 
 **Honesty and docs**
 
 - [ ] The PR body does not claim tests, commits, or pushes that cannot be verified.
 - [ ] Failures, skips, and unrun layers are named. They are not implied to have passed.
 
-Until CI exists, “CI is green” cannot be ticked. A local run must include the command, the SHA, the machine, and the full output.
+“CI is green” can be ticked only with a GitHub Actions URL for this SHA. A local run must include the command, the SHA, the machine, and the full output. Windows runner specs stay unverified until the T5 `runner-info` artifact is read.
 
 ## 6. Interim locations and naming
 
-Specialize these after the engine is chosen. Planned tree under `tests/` (placeholder README already exists at `813d152`):
+Godot 4.7.x is pending S-0, not a fully accepted ADR. What exists under `tests/` now:
 
-- `tests/README.md` (exists; no harness)
-- `tests/unit/`
-- `tests/data/`
-- `tests/integration/`
-- `tests/smoke/`
-- `tests/perf/`
+- `tests/qa/` — pytest for perf_run schema and parsing (T1)
+- `tests/spikes/s0/` — throwaway Godot spike
+- `tests/engine_free/placeholder_test.c` — MSVC compile check until `libs/` exists
 
 QA plans and budgets live under `docs/qa/`. The placeholder README’s “no plans yet” line is replaced by an index of these files.
 
@@ -200,8 +197,8 @@ Naming should describe behaviour (`ChunkStreamer_UnloadsBehindCamera`), not `tes
 
 Revise this document when any of the following happen:
 
-- An engine ADR is accepted
-- A CI workflow or test harness exists
+- ADR-001 leaves the pending state (S-0 passes or the engine choice is reopened)
+- A recorded GitHub Actions run changes what `CI-TIERS.md` can say about a green check
 - Formal Milestone 2 acceptance checks are written in the backlog or architecture docs
 - The first real smoke or performance run is captured, including a sustained window on the owner’s MacBook Air M2
 - The MacBook Air M2 configuration (panel size, unified memory, GPU core count) is read from the machine

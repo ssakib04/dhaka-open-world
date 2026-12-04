@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.1.0",
+  "status": "proposed",
+  "ratified": false,
+  "ratify_after": "S-0",
+  "source": "Proposed figures from INTEGRATION_GUIDELINES.md section 7 as read on feature/architecture at 57b2845561c7407eaf3bafa578d3252897b9855e (PR #2, open). Not measured. Not ratified. Not a merge gate.",
+  "reference_machine": {
+    "class": "MacBook Air M2",
+    "unified_memory_gb": 8,
+    "unified_memory_note": "Owner-stated 8 GB unified RAM, recorded by the Chief Architect. macOS version, GPU core count, and panel size have not been read from the machine by QA.",
+    "cooling": "passive",
+    "only_dev_machine": true,
+    "graphics_api_on_this_mac": "Metal"
+  },
+  "engine": {
+    "name": "Godot",
+    "version_line": "4.7.x",
+    "ci_pin": "4.7.2-stable",
+    "ci_pin_note": "Editor and export templates downloaded in CI from the official Godot 4.7.2-stable GitHub release and checked with the pinned SHA-512. ADR-001 says the exact patch is pinned at S-0. This pin runs the spike. It is not S-0 ratification.",
+    "approval": "Accepted-by-Owner, pending spike S-0 (ADR-001 on feature/architecture at 57b2845). Not fully Accepted until S-0 passes.",
+    "spike_renderer": "forward_plus",
+    "renderer_note": "The spike project sets Forward+. Mobile remains allowed by ADR-001. A run must record which renderer and which driver actually started. No such run has been accepted."
+  },
+  "frame": {
+    "target_fps": 30,
+    "internal_width": 1280,
+    "internal_height": 720,
+    "upscale": "proposed",
+    "average_frame_time_ms_max": 33.3,
+    "p99_frame_time_ms_max": 40.0,
+    "heat_soak_minutes_min": 15,
+    "game_thread_ms_max": 8.0,
+    "gpu_ms_max": 20.0,
+    "unallocated_margin_ms_min": 5.0,
+    "tile_load_frame_ms_max": 50.0,
+    "tile_streaming_amortised_ms_max": 3.0
+  },
+  "memory": {
+    "game_process_bytes_max": 3221225472,
+    "editor_process_bytes_max": 3221225472,
+    "bytes_note": "3221225472 is 3 GiB, the proposed reading of section 7's ≤ 3 GB. One unified pool shared by CPU and GPU. There is no separate VRAM budget."
+  },
+  "density_proposed": {
+    "traffic_logic_ms_max": 1.0,
+    "simulated_vehicles_max": 60,
+    "full_mesh_vehicles_max": 12,
+    "full_physics_vehicles_max": 4,
+    "crowd_logic_ms_max": 1.5,
+    "pedestrians_max": 460,
+    "statistical_or_lite_max": 400,
+    "animated_max": 60,
+    "full_npc_max": 8,
+    "draw_calls_max": 1500,
+    "triangles_max": 2000000,
+    "view_distance_dense_m": 300,
+    "view_distance_low_detail_m": 600
+  },
+  "ci": {
+    "runners": "free GitHub-hosted runners only",
+    "gpu_ci": false,
+    "windows_runner_spec": "unverified until first T5 run",
+    "windows_independent_results_before_support_claim": 3
+  }
+}
