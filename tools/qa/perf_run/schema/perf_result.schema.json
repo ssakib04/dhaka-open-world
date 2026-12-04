@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ssakib04/dhaka-open-world/tools/qa/perf_run/schema/perf_result.schema.json",
+  "title": "perf_run result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "synthetic",
+    "scene",
+    "scene_kind",
+    "heat_soaked",
+    "headless",
+    "duration_s",
+    "git_sha",
+    "host",
+    "metrics",
+    "budget",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "synthetic": { "type": "boolean" },
+    "scene": { "type": "string", "minLength": 1 },
+    "scene_kind": { "enum": ["stub", "spike", "other"] },
+    "heat_soaked": { "type": "boolean" },
+    "headless": { "type": "boolean" },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "git_sha": { "type": "string", "minLength": 1 },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "cpu_model", "gpu_model", "ram_bytes"],
+      "properties": {
+        "os": { "type": "string" },
+        "cpu_model": { "type": "string" },
+        "gpu_model": { "type": "string" },
+        "ram_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "avg_frame_time_ms",
+        "p99_frame_time_ms",
+        "peak_memory_bytes",
+        "game_thread_ms",
+        "game_thread_avg_ms",
+        "tile_load_frame_ms",
+        "renderer",
+        "rendering_driver",
+        "gpu_adapter",
+        "internal_width",
+        "internal_height",
+        "buildings",
+        "statistical_pedestrians",
+        "animated_pedestrians",
+        "simulated_vehicles",
+        "lighting"
+      ],
+      "properties": {
+        "avg_frame_time_ms": { "type": ["number", "null"] },
+        "p99_frame_time_ms": { "type": ["number", "null"] },
+        "peak_memory_bytes": { "type": ["integer", "null"] },
+        "game_thread_ms": { "type": ["number", "null"] },
+        "game_thread_avg_ms": { "type": ["number", "null"] },
+        "tile_load_frame_ms": { "type": ["number", "null"] },
+        "renderer": { "type": ["string", "null"] },
+        "rendering_driver": { "type": ["string", "null"] },
+        "gpu_adapter": { "type": ["string", "null"] },
+        "internal_width": { "type": "integer" },
+        "internal_height": { "type": "integer" },
+        "buildings": { "type": ["integer", "null"] },
+        "statistical_pedestrians": { "type": ["integer", "null"] },
+        "animated_pedestrians": { "type": ["integer", "null"] },
+        "simulated_vehicles": { "type": ["integer", "null"] },
+        "lighting": { "type": ["string", "null"] }
+      }
+    },
+    "budget": { "type": "object" },
+    "notes": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "scene_kind": { "const": "stub" } },
+        "required": ["scene_kind"]
+      },
+      "then": {
+        "properties": { "synthetic": { "const": true } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "synthetic": { "const": true } },
+        "required": ["synthetic"]
+      },
+      "then": {
+        "properties": { "heat_soaked": { "const": false } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "headless": { "const": true } },
+        "required": ["headless"]
+      },
+      "then": {
+        "properties": { "heat_soaked": { "const": false } }
+      }
+    }
+  ]
+}

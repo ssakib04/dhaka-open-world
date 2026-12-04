@@ -1,0 +1,55 @@
+name: QA T2
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: qa-t2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  godot:
+    name: T2 ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            godot_os: linux
+            preset: Linux
+          - os: macos-latest
+            godot_os: macos
+            preset: macOS
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Record runner OS, CPU, and RAM
+        run: python tools/qa/ci/print_runner_info.py --out runner-info.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runner-info-t2-${{ matrix.os }}
+          path: runner-info.txt
+          retention-days: 14
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot-cache
+          key: godot-4.7.2-${{ runner.os }}-v1
+      - name: Spike S-0 headless (C1)
+        run: |
+          set -euo pipefail
+          godot="$(python tools/qa/ci/fetch_godot.py --os "${{ matrix.godot_os }}" --cache-dir "${RUNNER_TEMP}/godot-cache" --with-templates)"
+          python tools/qa/ci/run_godot_spike.py \
+            --godot "$godot" \
+            --suite c1 \
+            --preset "${{ matrix.preset }}" \
+            --export-path "${RUNNER_TEMP}/s0.pck"
