@@ -15,20 +15,20 @@ Orchestrator decisions (2026-12-03). These close the questions they name:
 - **Driving hand-off.** Gameplay owns on-foot control, interaction, and vehicle entry/exit (`IInteractable` / `IVehicleEntry`). Once the player is seated, Vehicles owns the driving controller and the vehicle camera hooks. The call that commits that is `HandOverInput`. The other entry methods are `RequestEnter`, `RequestExit`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`, copied from Gameplay PR #1. The Milestone 2 test actor is `DowSandboxVehicle`. Details are in the entry-contract section below.
 - **Traffic side.** Left-hand. Bangladesh drives on the left.
 - **Era and BRT.** Present-day Dhaka. The opening area has no BRT. `bus_brt` stays a deferred catalog entry and is out of scope until a later area.
-- **MRT Line-6.** The elevated viaduct runs through this area [S55]. World Gen's proposal, pending the Architect, is hand-authored obstacle polygons with clearance values. [S55] and that reply give no clearance metres, so the sample leaves them empty.
+- **MRT Line-6.** The elevated viaduct runs through this area [S55]. Clearance metres and pier dimensions are Geo Researcher data. A request was sent to the Geo Researcher. No values have come back. `clearance_m` and pier size stay empty. Unverified clearance is not used for blocking [S57].
 - **Names and marks.** Real brand names are allowed. On-screen marks for now are the brand name plus a generic or stylized mark. Real manufacturer logos remain an open owner decision.
 - **Dev machine and budget** [S56]. MacBook Air M2, 8 GB unified RAM, the only machine. Free tools only. Demo ships on Mac and Windows. Frame target: 30 fps at 1280×720 internal, upscaled. Traffic logic ≤ 1.0 ms for 60 simulated vehicles, ≤ 12 with a full mesh, ≤ 4 full physics (Godot physics; Jolt maturity in 4.7 **[unverified]**). Far vehicles are kinematic lane-following. Windows frame time is not measured on this machine (ADR-010).
 
 ## A. For the Chief Architect (id 2b4d0b4e-…)
 Decisions still open:
-1. **Engine.** Godot 4.7.x, pending S-0 [S56]. The seated hand-off stays the Gameplay method list below and does not switch to Unreal types. Godot terms are used only where the Architect defined them (`DowVehicle` node, `DowCoord`, GDExtension, `VehicleLod`). Physics backend for the four full-physics vehicles is Godot physics. Jolt in 4.7 is **[unverified]**. The fixed-timestep rate in hertz is not in ADR-010; it stays TBD.
+1. **Engine.** Godot 4.7.x, pending S-0 [S56]. The player hand-off stays `IVehicleEntry` [S58]. Godot terms used here are the ones the Architect named (`DowVehicle`, `Camera3D`, `DowCoord`, GDExtension, `VehicleLod`) plus this ruling. Physics for the four full-physics vehicles is Godot physics at 60 Hz (Proposed; S-0 verifies). Jolt in 4.7 is **[unverified]**.
 2. **Code layout, after an engine ADR.** `docs/vehicles/` is already the notes path. Proposed later names, only once project files are allowed: `/Source/Vehicles/`, `/Source/Traffic/`, `/Content/Vehicles/`. Confirm those names with the Chief Architect. Do not add them in a docs change.
 3. **Coordinate system**: units (assume metres), up axis, coordinate handedness, world origin and floating-origin/rebasing policy for large worlds; world size. Traffic side is already decided: left-hand. That is separate from the engine's axis convention.
-4. **Simulation loop.** Fixed timestep, rate unnamed [S56, ADR-010]. The 60 Hz proposal is withdrawn. Frame budget is 33.3 ms (30 fps). Traffic logic ≤ 1.0 ms for 60 simulated vehicles (`04`). Whether traffic runs in jobs is still open. `set_control` is main-thread in the Architect's header.
+4. **Simulation loop.** Frame budget is 33.3 ms (30 fps). Traffic logic ≤ 1.0 ms for 60 simulated vehicles (`04`). **Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow):** engine physics 60 Hz, `max_physics_steps_per_frame` 4, set by Gameplay in `project.godot`. Engine-free AI/traffic decisions are fixed at 20 Hz, poses interpolated, and every lib takes `dt` explicitly. If 60 Hz vehicle physics blows the logic budget at S-0, near vehicles keep 60 Hz and the rest go kinematic at 20 Hz. Proposed; S-0 verifies. Whether the 20 Hz step runs in a job is still open. `IVehicle::set_control` stays the AI path.
 5. **Data format** for definitions (proposal: JSON/YAML `VehicleDef`, hot-reloadable), asset pipeline format (glTF/FBX), naming convention.
 6. **Streaming.** Schema 1.1 [S57]: 256 m chunks, 48 m halo, stable int64 ids, the same edge id on both sides of a boundary, full junction polygons in every chunk they touch. Clipped halo is documented and not implemented. A chunk over about 1 MB gets `chunk_size_warnings` only. Runtime load callbacks are still not part of the file.
 7. **Platforms.** Demo ships on Mac and Windows [S56]. Dev and the budget machine are the 8 GB M2 Air. Windows performance is not measured here (ADR-010). No platform-specific APIs outside `libs/dow_core/platform/`.
-8. **Input and camera — decided.** Names and signatures are Gameplay's, from PR #1 at `78127f2`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. Seated look is handed-over input. The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. The Milestone 2 test actor is `DowSandboxVehicle`. The entry-contract section below is the copy this pack follows. The old proposal that Vehicles owns the driving controller from the start is withdrawn.
+8. **Input and camera — Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow).** `IVehicleEntry` is the player contract. Method names match Gameplay at `778dbbe` [S58]: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`. Seated look and driving input are `DrivingInput`, defined by Vehicles in `libs/dow_vehicle_api`. After `HandOverInput` until `ReleaseInput`, Vehicles owns the driving controller and the vehicle camera hooks. The vehicle `Camera3D` is current. Gameplay's follow camera is inactive. Gameplay still reads `exit_vehicle` and `pause`. The parked on-foot pawn's transform is written by Vehicles in that window. `DowVehicle` is the production node. `DowSandboxVehicle` is the M2 placeholder that instances it. Gameplay calls `IVehicleEntry` only and does not build the node.
 9. **Event bus / interfaces** to other systems: pedestrians, police/wanted, missions, audio, save/load, weather, damage VFX.
 10. **Networking.** Milestone 2 is offline single-player (assumption). Determinism in `02` has to satisfy that assumption for Milestone 2. A later networked game is not decided here.
 11. **Left-hand traffic — decided.** Bangladesh drives on the left. Directed edges and turns follow that. RHD vehicle layouts in the catalog (for example [S36]) match the rule.
@@ -39,9 +39,9 @@ Copied from Gameplay's `docs/gameplay/interaction-and-vehicle-flow.md` on `featu
 
 ### `DowSandboxVehicle`
 
-`DowSandboxVehicle` is the minimal drivable CNG-based test vehicle that implements `IInteractable` and `IVehicleEntry`. Gameplay's Milestone 2 task M2-7 depends on this actor. Gameplay does not build a stand-in driving controller or a stand-in vehicle camera for that test. The driving controller and the vehicle camera hooks on this actor start when `HandOverInput` returns and stop on `ReleaseInput`.
+**Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow).** `DowVehicle` is the production Godot node. `DowSandboxVehicle` is the Milestone 2 placeholder scene. It instances `DowVehicle` with a placeholder mesh and driving controller. Both are owned by Vehicles under `game/modules/vehicle/`. Gameplay talks to `IVehicleEntry` only and never builds either scene. M2-7 depends on `DowSandboxVehicle` [S58]. The driving controller and the vehicle `Camera3D` start when `HandOverInput` returns and stop on `ReleaseInput`.
 
-`DowSandboxVehicle` is the Milestone 2 test body that implements this hand-off. The Architect's Godot adapter name for the public surface is a `DowVehicle` node [S56]. Those two names are not merged in this pack; see Conflicts. The method list below stays the Gameplay contract. It is not rewritten as Unreal types, and it is not rewritten as the Architect's `IVehicle::request_enter` / `exit`.
+`IVehicleEntry` is the player-to-vehicle contract. `IVehicle` is the AI/traffic-to-vehicle contract (`set_control`, `state`, `set_lod`). `request_enter` and `exit` are removed from `IVehicle`. Vehicles implements both. The method list below is the player contract, checked against Gameplay at `778dbbe` [S58]. It is not an Unreal type.
 
 ### Methods this pack implements
 
@@ -54,11 +54,11 @@ Copied from Gameplay's `docs/gameplay/interaction-and-vehicle-flow.md` on `featu
 | `ResumeInput` | `ResumeInput(playerId)`. Exit was denied, or pause or cutscene ended, and the player is still seated. Vehicle still owns the driving controller and the camera hooks. |
 | `ReleaseInput` | `ReleaseInput(playerId)`. Exit committed, or `ForceExit`. Vehicle drops the driving controller and the camera hooks. |
 
-Seated look, the camera look input while the player is seated, is part of the input `HandOverInput` hands over. Gameplay keeps `ExitVehicle` and `Pause`. Those two are not part of the handover.
+Seated look and the player's driving input are `DrivingInput`, defined by Vehicles in `libs/dow_vehicle_api`. `HandOverInput` is what starts that read. Gameplay still reads `exit_vehicle` and `pause` [S58]. Those two are not part of `DrivingInput`. `VehicleControl`, used by AI through `set_control`, gains `bool horn` and still has no look.
 
 The vehicle side writes the parked on-foot pawn's transform between `HandOverInput` and `ReleaseInput`. Before `HandOverInput`, Player owns that transform. While seated, Vehicle owns it (attach, park, or hide). Inside `ReleaseInput`, Vehicle writes `ExitGrant.worldPose` once, then transform ownership returns to Player before `OnExitCommitted`.
 
-PR #1 also names `CanEnter(playerId, seat) -> bool`, `CancelEnter(playerId)`, `GetSeatWorldPose(seatId)`, `OnExitCommitted(playerId)`, and `ForceExit(playerId, fallbackPose?)`. `DowSandboxVehicle` uses those names as written there. `CancelEnter` is illegal after `HandOverInput` without an exit. `MaxEnterSpeed` is still unset; this note does not pick a number. Gameplay does not write `ControlState`. After `HandOverInput`, the driving controller on `DowSandboxVehicle` fills throttle, brake, steer, handbrake, horn, and gear request from the devices it owns (`02`).
+Gameplay at `778dbbe` also names `CanEnter(playerId, seat) -> bool`, `CancelEnter(playerId)`, `GetSeatWorldPose(seatId)`, `OnExitCommitted(playerId)`, and `ForceExit(playerId, fallbackPose?)` [S58]. `DowSandboxVehicle` uses those names as written there. `CancelEnter` is illegal after `HandOverInput` without an exit. `MaxEnterSpeed` is still unset; this note does not pick a number. Gameplay does not write `DrivingInput` or `VehicleControl`. After `HandOverInput`, the driving controller fills `DrivingInput` (throttle, brake, steer, handbrake, horn, gear request, and seated look) from the devices it owns (`02`).
 
 ## B. Road graph `dow-road-graph/1.1`
 
@@ -104,14 +104,20 @@ Field names are the schema's. Values below are empty on purpose. Measured rows l
 ```
 The manifest repeats `schema`, `schema_version`, and `drivingSide: "left"`.
 
-## Conflicts (not resolved here)
-- **Entry names.** Gameplay PR #1 uses `IVehicleEntry`: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`, and seated look is handed over. The Architect's header [S56] uses `IVehicle::request_enter(DowId, Seat)`, `exit(DowId)`, and `set_control(VehicleControl)`. `VehicleControl` is throttle, brake, steer, handbrake, and gear. It has no horn and no look. This pack keeps the Gameplay hand-off. It does not silently rename it to the header.
-- **Node name.** Milestone 2 test body: `DowSandboxVehicle`. Architect's Godot node: `DowVehicle`.
-- **Who owns the seated camera.** ARCHITECTURE.md §5 lists camera and input under Gameplay, with no seated exception. The orchestrator hand-off gives vehicle camera hooks to Vehicles after `HandOverInput`. Both statements are left standing.
-- **LOD enums.** `VehicleLod` is `Kinematic`, `Simplified`, `FullPhysics`. ADR-006's crowd tiers are Statistical, Lite, Animated, Full. Traffic vehicles use `VehicleLod` only.
-- **ADR status.** ADR-0002 on `develop` says no engine. ADR-001 on the open architecture branch says Godot 4.7.x, Accepted-by-Owner pending S-0. The road-graph note's older section 8 still cites ADR-0002; section 9 is the graph contract.
-- **Schema file.** INTEGRATION_GUIDELINES.md §3.1 names `road_graph.v0.schema.json`. The implemented contract is `dow-road-graph/1.1` in the feasibility note. No `data/schemas/` file for 1.1 was on commit `5a0d42d`. Libs should follow 1.1 until the Architect publishes the schema file.
-- **Physics step.** ADR-010 requires a fixed timestep and does not name the rate. The 60 Hz figure is withdrawn, not replaced with a new guess.
+## Architect rulings
+
+**Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow).** These replace the conflicts this pack had left standing against `57b2845`.
+
+1. **Two contracts, both implemented by Vehicles.** `IVehicleEntry` is the player-to-vehicle contract: `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, `ReleaseInput`, as in the Gameplay docs at `778dbbe` [S58]. `IVehicle` is the AI/traffic-to-vehicle contract: `set_control`, `state`, `set_lod`. `request_enter` and `exit` are removed from `IVehicle`. Seated look and driving input live in a player-only `DrivingInput` that Vehicles defines in `libs/dow_vehicle_api`. `VehicleControl` gains `bool horn` for AI honking, and still has no look.
+2. **Nodes.** `DowVehicle` is the production Godot node. `DowSandboxVehicle` is the Milestone 2 placeholder scene. It instances `DowVehicle` with a placeholder mesh and driving controller. Both are owned by Vehicles under `game/modules/vehicle/`. Gameplay talks to `IVehicleEntry` only and never builds it.
+3. **Seated exception for ARCHITECTURE.md §5.** Gameplay owns the InputMap, on-foot control and camera, interaction, UI, and entry/exit. After `HandOverInput` until `ReleaseInput`, Vehicles owns the driving controller and the vehicle camera hooks. The vehicle `Camera3D` is current and Gameplay's follow camera is inactive. Gameplay still reads `exit_vehicle` and `pause`.
+4. **Road graph.** The contract is `dow-road-graph/1.1` (World Gen `5a0d42d`) [S57]. It replaces the Architect's v0 name `road_graph.v0.schema.json`. The Architect is writing `data/schemas/dow-road-graph.1.1.schema.json` from World Gen's section 9. This pack builds against 1.1.
+5. **Tick rates (Proposed; S-0 verifies).** Engine physics 60 Hz. `max_physics_steps_per_frame` 4, set by Gameplay in `project.godot`. Engine-free AI/traffic decision logic is fixed at 20 Hz, with poses interpolated. All libs take `dt` explicitly. If 60 Hz vehicle physics blows the logic budget at S-0, near vehicles keep 60 Hz and the rest go kinematic at 20 Hz.
+6. **`AGENT_RESPONSIBILITIES.md`.** This pack does not edit it. PR #2 already extends it. The path list resolves when PR #2 merges.
+
+`VehicleLod` stays `Kinematic`, `Simplified`, `FullPhysics` for vehicles. ADR-006's four crowd tiers stay the pedestrian enum. That split was not one of these six rulings.
+
+Clearance metres and pier dimensions for MRT-6 are Geo Researcher data. A request was sent. No values yet, so those fields stay empty.
 
 ## C. For GTA-1 (orchestrator)
 1. **Era — decided:** present-day Dhaka. The opening area has no BRT. `bus_brt` (the never-bought 18 m fleet [S19,S20,S22]) stays a deferred catalog entry, out of scope until a later area. MRT Line-6 is in service through this area [S55] and is a viaduct constraint, not a road vehicle.
@@ -130,5 +136,5 @@ The manifest repeats `schema`, `schema_version`, and `drivingSide: "left"`.
 - Colour schemes/liveries for CNG and buses; Dhaka-specific door/cage designs — need photo references.
 - Gearbox ratios for the RE 4S.
 - Several vendor pages were only seen as search snippets (see `07-sources.md` status column).
-- MRT Line-6 clearance metres, pier size, and pier spacing. [S55] does not give them. The World Gen proposal is hand-authored obstacle polygons with clearance values, and this reply did not include the numbers, so the sample leaves `clearanceM` null.
+- MRT Line-6 clearance metres and pier dimensions. [S55] does not give them. They are Geo Researcher data. A request was sent. No values yet, so `clearance_m` and pier size stay empty. Unverified clearance is not used for blocking [S57].
 - Nothing was tested (no code, no engine). The performance and handling numbers are design targets/estimates, and my point-mass acceleration/top-speed figures come from a quick Python calculation of my own assumptions, not a simulation of the real vehicle.

@@ -45,9 +45,9 @@ Braking: drum brakes [S2]; target deceleration **[TUNE]** ≈ 4.5 m/s² dry (0.4
 Turning: min radius **[EST]** ≈3.0–3.5 m (curb-to-curb ≈ 3.5–4 m) — to be checked against Bajaj's official figure if found (not in the sourced pages). Steering max angle at the front wheel ≈ 40° [TUNE]; speed-sensitive taper `δ_max = 40°/(1+(v/6 m/s)²)`.
 
 ## 4. Controls
-These rows are Vehicle driving inputs on `DowSandboxVehicle`, the Milestone 2 test body. They apply only after `HandOverInput(playerId, seatId)` returns. `RequestEnter(playerId, Seat.Driver)` reserves the seat and does not start them. `SuspendInput(playerId)` zeros them and holds the vehicle camera hooks. `ResumeInput(playerId)` restores them if the player is still seated. `ReleaseInput(playerId)` stops them. Vehicles does not own the driving controller before `HandOverInput` returns. The player CNG is one of at most four `FullPhysics` vehicles and uses Godot physics; Jolt maturity in 4.7 is **[unverified]** [S56]. The Architect's `VehicleControl` does not include horn; that clash is in `06`.
+These rows are the player-only `DrivingInput` on `DowSandboxVehicle`. That scene instances the production node `DowVehicle` with a placeholder mesh and driving controller (`06`). The rows apply only after `HandOverInput(playerId, seatId)` returns. `RequestEnter(playerId, Seat.Driver)` reserves the seat and does not start them. `SuspendInput(playerId)` zeros them and holds the vehicle camera hooks. `ResumeInput(playerId)` restores them if the player is still seated. `ReleaseInput(playerId)` stops them. Vehicles does not own the driving controller before `HandOverInput` returns. The player CNG is one of at most four `FullPhysics` vehicles and uses Godot physics at 60 Hz (Proposed; S-0 verifies). Jolt maturity in 4.7 is **[unverified]** [S56]. AI honking is `VehicleControl.horn`, not this table. `VehicleControl` has no look. **Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow).**
 
-Seated look is part of that handed-over input. Gameplay keeps `ExitVehicle` and `Pause`; those are not driving controls and are not in this table. From `HandOverInput` until `ReleaseInput`, this actor writes the parked on-foot pawn's transform. Inside `ReleaseInput` it writes `ExitGrant.worldPose` once. Signatures are in `06`.
+Seated look is part of `DrivingInput`. Gameplay still reads `exit_vehicle` and `pause` [S58]. Those are not driving controls and are not in this table. From `HandOverInput` until `ReleaseInput`, this actor writes the parked on-foot pawn's transform. Inside `ReleaseInput` it writes `ExitGrant.worldPose` once. Signatures are in `06`.
 
 | Input | Keyboard/gamepad | Behaviour |
 |---|---|---|
@@ -56,7 +56,7 @@ Seated look is part of that handed-over input. Gameplay keeps `ExitVehicle` and 
 | Steer | A D / left stick | analog; keyboard smoothed (rate 3.0/s up, 5.0/s down [TUNE]) |
 | Seated look | binding not set in this note | handed-over camera look while seated; aims the vehicle camera hooks (§8) |
 | Handbrake | Space / B | locks rear brakes → rear slide, quick turns |
-| Horn | H / R3 | Vehicle reads this after `HandOverInput`; AI nearby yields/shifts laterally (§7 and `04`) |
+| Horn | H / R3 | player `DrivingInput` after `HandOverInput` (**[TUNE]** binding). AI honk is `VehicleControl.horn`. Nearby AI yields or shifts (§7 and `04`) |
 | Lights/indicators | optional | cosmetic M2 |
 | Passenger pick-up/drop | contextual | M3+ feature; hooks only in M2 |
 
@@ -84,7 +84,7 @@ Virtual gears: 4 forward [EST], auto up-shift at ≈4800 rpm, down-shift at ≈2
 5. **Fuel/CNG** (optional M3): fuel range from tank data [S1,S2]; refuelling at stations.
 
 ## 8. Camera/feel (vehicle camera hooks)
-Gameplay owns the on-foot follow camera until `HandOverInput(playerId, seatId)` returns. After that call, Vehicles owns the vehicle camera hooks on `DowSandboxVehicle`, and seated look is part of the handed-over input. `EnterGrant` carries no camera profile for Gameplay to apply. `SuspendInput` holds these hooks. `ReleaseInput` turns them off. The Architect's module table still lists camera and input under Gameplay with no seated exception [S56]; `06` records that conflict and does not drop this hand-off. Feel targets are **[TUNE]** proposals: chase camera, FOV 70→85° scaling with speed, subtle shake over rough surfaces, third-person distance 4.5 m (vehicle length 2.658 m [S2]). The frame they must fit is 30 fps at 1280×720 internal [S56].
+Gameplay owns the InputMap, on-foot control, and the on-foot camera until `HandOverInput(playerId, seatId)` returns. After that call, until `ReleaseInput`, Vehicles owns the driving controller and the vehicle camera hooks. The vehicle `Camera3D` is current and Gameplay's follow camera is inactive. Seated look is `DrivingInput`. `EnterGrant` carries no camera profile for Gameplay to apply. `SuspendInput` holds these hooks. `ReleaseInput` turns them off. Gameplay still reads `exit_vehicle` and `pause`. **Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow):** ARCHITECTURE.md §5 gets this seated exception. Feel targets are **[TUNE]** proposals: chase camera, FOV 70→85° scaling with speed, subtle shake over rough surfaces, third-person distance 4.5 m (vehicle length 2.658 m [S2]). The frame they must fit is 30 fps at 1280×720 internal [S56].
 
 ## 9. Test cases (to run once engine exists)
 1. Flat road: 0–40 km/h time matches 8–10 s laden; top speed ≤ 63–65 km/h.

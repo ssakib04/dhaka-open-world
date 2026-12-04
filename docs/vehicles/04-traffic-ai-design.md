@@ -2,7 +2,7 @@
 
 Engine-agnostic. Consumes a **lane/road graph from World Generation** (spec not yet defined — proposed requirements in `06`). All numeric behaviour parameters are **[TUNE]** unless tagged; real-world calibration targets are tagged with sources.
 
-The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). Traffic is **left-hand**. The era is present-day Dhaka. The runtime is Godot 4.7.x pending S-0 [S56]. The graph this sim reads is `dow-road-graph/1.1` [S57]. Counts and the 1.0 ms budget below are the Architect's figures [S56], not measurements from this pack. The earlier ≤ 80 agents / ≤ 8 full physics / 2.0 ms / 60 Hz proposals are withdrawn.
+The first network is the opening area: Mirpur 10, Mirpur 11, Pallabi, and Agargaon ([ADR-0004](../../TECHNICAL_DECISIONS.md)). Traffic itself is Milestone 3, not Milestone 2 ([`PROJECT_ROADMAP.md`](../../PROJECT_ROADMAP.md)). Traffic is **left-hand**. The era is present-day Dhaka. The runtime is Godot 4.7.x pending S-0 [S56]. The graph this sim reads is `dow-road-graph/1.1` [S57]. Counts and the 1.0 ms budget below are the Architect's figures [S56], not measurements from this pack. The earlier ≤ 80 agents / ≤ 8 full physics / 2.0 ms proposals are withdrawn. Decision ticks are a separate ruling: 20 Hz, with poses interpolated (`02`, `06`).
 
 ## 1. What Dhaka traffic is (evidence that drives the design)
 - **Lane-less and heterogeneous**: no lane discipline, variable lane widths (average ≈3.25 m in one study), cars, buses, CNGs, motorcycles, rickshaws sharing the same carriageway [S46,S47]; NMVs usually occupy the curb-side lane but mix with motor traffic at intersections [S45].
@@ -131,7 +131,9 @@ Each junction has conflict zones from connector overlaps. For an agent approachi
 - **BRT corridor**: out of scope for the present-day opening area. `bus_brt` stays a deferred catalog entry (`01`). The lane widths in [S19] remain a reference profile only. No BRT platoon or dedicated-lane graph is part of this network.
 
 ## 8. Density & LOD optimisation
-Architect's budget [S56], not a measurement, and not yet ratified by QA/Perf. Target machine: fanless MacBook Air M2, 8 GB unified RAM, 30 fps, 1280×720 internal, frame 33.3 ms. Traffic logic ≤ **1.0 ms** for **60** simulated vehicles, of which ≤ 12 have a full mesh and ≤ **4** are full physics. Far vehicles are kinematic lane-following. Godot physics for the full-physics tier; Jolt maturity in 4.7 is **[unverified]**. The earlier 2.0 ms / 80-agent / 8-physics / 60 Hz table is withdrawn. Radii in metres are not in that budget row, so none are stated here.
+Architect's budget [S56], not a measurement, and not yet ratified by QA/Perf. Target machine: fanless MacBook Air M2, 8 GB unified RAM, 30 fps, 1280×720 internal, frame 33.3 ms. Traffic logic ≤ **1.0 ms** for **60** simulated vehicles, of which ≤ 12 have a full mesh and ≤ **4** are full physics. Far vehicles are kinematic lane-following. Godot physics for the full-physics tier; Jolt maturity in 4.7 is **[unverified]**. The earlier 2.0 ms / 80-agent / 8-physics table is withdrawn. Radii in metres are not in that budget row, so none are stated here.
+
+**Architect ruling, to land in the next `feature/architecture` docs commit (SHA to follow).** Engine physics is 60 Hz with `max_physics_steps_per_frame` 4, set by Gameplay in `project.godot`. Engine-free traffic decision logic is fixed at 20 Hz, and poses are interpolated. `libs/dow_traffic_logic` takes `dt` explicitly. If 60 Hz vehicle physics blows the logic budget at S-0, the near vehicles keep 60 Hz and the rest go kinematic at 20 Hz. Proposed; S-0 verifies.
 
 `VehicleLod` is three values [S56]. ADR-006's four crowd tiers (Statistical, Lite, Animated, Full) are the pedestrian enum, not a fourth vehicle tier. That split is recorded in `06`.
 

@@ -1,6 +1,6 @@
 # Sources
 
-Access date for S1–S54: 2026-12-04. S55 checked 2026-12-03. S56 and S57 are project documents read from git commits on 2026-12-03, not web pages. "Opened" = page/PDF fetched in full or in large part; "Snippet" = only the excerpt returned by web search was seen.
+Access date for S1–S54: 2026-12-04. S55 checked 2026-12-03. S56–S58 are project documents read from git commits, not web pages. S58 was read 2026-12-04. "Opened" = page/PDF fetched in full or in large part; "Snippet" = only the excerpt returned by web search was seen.
 
 | ID | Source | URL | Status | Used for |
 |---|---|---|---|---|
@@ -61,3 +61,4 @@ Access date for S1–S54: 2026-12-04. S55 checked 2026-12-03. S56 and S57 are pr
 | S55 | DMTCL — MRT Line-6 FAQ (characteristics: elevated structure, 21.26 km, alignment and station list) | https://dmtcl.gov.bd/site/page/2e752bbe-a0bf-4764-a4cc-fd6640db4cd6/- | **Opened** (characteristics section; page dated 31 March 2025, site update 13 April 2025) | Elevated (উড়াল). Stations include Pallabi, Mirpur 11, Mirpur 10, Agargaon. Alignment text: Uttara 3rd phase — Pallabi — west side of Rokeya Sarani via Khamarbari toward Farmgate. No clearance height, pier size, or pier spacing on this page |
 | S56 | Project: Chief Architect, `feature/architecture` commit `57b2845` (PR #2, open, not merged) | `TECHNICAL_DECISIONS.md` ADR-001, ADR-006, ADR-010; `ARCHITECTURE.md`; `INTEGRATION_GUIDELINES.md` §3.3 and §7; `docs/architecture/module-boundaries.md` | Read at that commit | Godot 4.7.x pending S-0; 8 GB M2; 30 fps at 1280×720; traffic ≤ 1.0 ms / 60 vehicles / ≤ 4 full physics; module paths; `IVehicle` / `DowVehicle`; Jolt in 4.7 **[unverified]** in that ADR |
 | S57 | Project: World Generation, `feature/world-generation` commit `5a0d42d` (PR #8) | `docs/architecture/road-graph-export-feasibility.md` §9 | Read at that commit | Schema `dow-road-graph/1.1`. Signal attach within 25 m. Alley rule. `clearance_m` / `clearance_verified`. Restrictions `conflicts_with_oneway`. Clipped halo not implemented. Mirpur 10 box counts in that section are World Gen-reported for that box only |
+| S58 | Project: Gameplay, `feature/gameplay` commit `778dbbe` (PR #1) | `docs/gameplay/interaction-and-vehicle-flow.md`, `controller-camera-spec.md` | Read at that commit | `IVehicleEntry` method names unchanged. InputMap actions include `exit_vehicle` and `pause`, which Gameplay still reads while seated. `horn` is a driving action read by Vehicle after `HandOverInput`. `DowSandboxVehicle` is not built by Gameplay |
