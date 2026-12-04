@@ -1,0 +1,126 @@
+{
+  "area": "AREA-MIR10",
+  "chapter": "CHAP-03",
+  "characters": [
+    "CH-001"
+  ],
+  "choices": [],
+  "difficulty_rating": 2,
+  "generator": {
+    "git_sha": "57b2845561c7407eaf3bafa578d3252897b9855e",
+    "tool": "hand-authored",
+    "version": "0.1.0"
+  },
+  "id": "SA-008",
+  "notes": "CNG only. If L-014 is outside the 0.5 km core, both drive targets stay L-010 and the drop-off is another arm of the circle. Peaks include ambient sim: Full 1, Animated 60, Statistical 400, vehicles simulated 30, full mesh 8, full physics 1, class cng. Cash is a design placeholder.",
+  "prerequisites": {
+    "all": [
+      {
+        "flag": "FLAG_M004_DONE"
+      }
+    ]
+  },
+  "replay": {
+    "allowed": true,
+    "mode": "retry"
+  },
+  "rewards": {
+    "cash_bdt": 150,
+    "flags_set": [],
+    "items": [],
+    "standing": [
+      {
+        "area": "AREA-MIR10",
+        "delta": 1
+      }
+    ],
+    "unlocks": []
+  },
+  "schema_version": "0.1.0",
+  "skill_tags": [
+    "driving",
+    "social"
+  ],
+  "stages": [
+    {
+      "checkpoint": true,
+      "id": "S1",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "target": "L-010",
+            "text": {
+              "en": "Take the CNG to the circle stand"
+            },
+            "type": "goto"
+          },
+          {
+            "dialogue_id": "sa008.hail",
+            "id": "O2",
+            "text": {
+              "en": "Agree a fare with one passenger"
+            },
+            "type": "talk"
+          },
+          {
+            "id": "O3",
+            "target": "L-014",
+            "text": {
+              "en": "Drive them to the footbridge if it is inside the core"
+            },
+            "time_limit_s": 180,
+            "type": "drive",
+            "vehicle": "cng"
+          },
+          {
+            "id": "O4",
+            "target": "L-010",
+            "text": {
+              "en": "Return to the circle"
+            },
+            "time_limit_s": 180,
+            "type": "drive",
+            "vehicle": "cng"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "One fare inside the circle"
+      }
+    }
+  ],
+  "start": {
+    "location": "L-010",
+    "trigger": "npc_interaction"
+  },
+  "systems_needed": [
+    "economy.fare",
+    "npc.dialogue",
+    "traffic.ai",
+    "ui.waypoint",
+    "vehicle.cng"
+  ],
+  "tags": [
+    "m2",
+    "repeatable",
+    "cng"
+  ],
+  "title": {
+    "bn": "ভাড়া",
+    "en": "Fare Tales"
+  },
+  "type": "side",
+  "world_state": {
+    "traffic_density": "heavy",
+    "vehicle_class_id": "cng",
+    "weather": {
+      "allowed": [
+        "clear",
+        "overcast"
+      ],
+      "mode": "allowed"
+    }
+  }
+}
