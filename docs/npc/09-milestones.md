@@ -1,10 +1,10 @@
 # 09 — Milestones (engine-free logic first)
 
-**Status:** Draft v0.3 planning only (Architect rulings folded in). Nothing here is implemented, built, tested, benchmarked, committed or pushed. Issues have not been filed. Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
+**Status:** Planning only (Architect rulings folded in). These milestones are not engine code. Contract-request issues have not been filed. Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
 
 ## 1. Alignment with the Architect's plan [A: ARCH §6]
 
-Architect steps: **P0** (no engine: skeleton, schemas, `dow_core`, CI T0/T1, road graph + tile libs, Geo dataset) -> **S-0** spike (<= 2 weeks) -> **P1** Godot project, one tile -> **P2** road meshes, one drivable vehicle, lane-following traffic -> **P3** statistical/lite pedestrians on sidewalks, crossings, signals -> **P4** art, lighting, audio -> **P5** save/load + mission slice = **M2 done**. M2 target: 0.5 km x 0.5 km core around Mirpur 10 circle, on foot + one drivable vehicle, **>= 60 Animated + >= 400 Statistical pedestrians**, >= 30 simulated vehicles, 30 fps at 1280x720 heat-soaked on the M2 Air, CI T0-T2 green. Rule: build nothing the next step does not consume.
+Architect steps: **P0** (no engine: skeleton, schemas, `dow_core`, CI T0/T1, road graph + tile libs, Geo dataset) -> **S-0** spike (<= 2 weeks) -> **P1** Godot project, one tile -> **P2** road meshes, one drivable vehicle, lane-following traffic -> **P3** statistical/lite pedestrians on sidewalks, crossings, signals -> **P4** art, lighting, audio -> **P5** save/load + mission slice = **M2 done**. M2 target: 0.5 km x 0.5 km core around Mirpur 10 circle, on foot + one drivable vehicle, a crowd inside the ADR-006 cap of **460 pedestrians (at most 400 Lite/Statistical, at most 60 Animated, at most 8 Full)** with crowd logic plus adapter sync ≤ 1.5 ms. ARCHITECTURE §6 asks the core to show at least 60 Animated and at least 400 Statistical; that floor fills the 460 cap, so Full pedestrians are counted inside the 460 rather than added on top. Also ≥ 30 simulated vehicles, 30 fps at 1280x720 heat-soaked on the M2 Air, CI T0-T2 green. Rule: build nothing the next step does not consume.
 
 NPC milestones (N-series) are mapped onto those steps. All pushes are PRs into `develop` from `feature/npc-ai` [A]; nothing here starts until the Architect's contracts relevant to the step are accepted.
 
@@ -38,7 +38,7 @@ NPC milestones (N-series) are mapped onto those steps. All pushes are PRs into `
 ### N3 - Sidewalks, crossings, signals (P3 = pedestrian milestone)
 - Lite + Animated tiers, promotion/demotion with hysteresis; avoidance; crossings from **`dow-road-graph/1.1`** data; informal seams and gap acceptance via `ITrafficQuery::vehicles_approaching` when Vehicle lands it [Architect ruling 6], else the documented fallback. M2 police archetype under `game/modules/npc` [ruling 7]. Use `IWorldClock` / `IPlayerState` [ruling 7]. Sidewalk / `poi` / density tile layers if they have landed; otherwise stopgaps in [03](03-pedestrian-navigation.md).
 - Archetypes v1 as data: commuters, shoppers, students (groups), vendors bound to `stall` props; tea-stall adda and pullers at stands if data exists.
-- **Exit:** INTEGRATION §7 is measured in a T3 run: 460 simulated peds, at most 60 animated, crowd logic + adapter sync <= 1.5 ms, and the separate anim/physics line <= 1.5 ms — or the shortfall is reported with numbers [Architect rulings 1, 11].
+- **Exit:** INTEGRATION §7 is measured in a T3 run: 460 simulated pedestrians (at most 400 Lite/Statistical, at most 60 Animated, at most 8 Full), crowd logic plus adapter sync ≤ 1.5 ms, and the separate animation/physics line ≤ 1.5 ms — or the shortfall is reported with numbers [Architect rulings 1, 11].
 
 ### N4 - Perception and Full tier (P4)
 - Full tier (<= 8): utility + task graphs, perception, memory, interaction; events (`Dow.Npc.*`) as accepted; audio hooks via bus.
@@ -50,8 +50,8 @@ NPC milestones (N-series) are mapped onto those steps. All pushes are PRs into `
 - `INpc::push_intent` / `set_scripted` used by Mission for the 5-minute slice; `INpcFactory` as proposed in [01](01-npc-architecture.md) §9.2 and reviewed by the Architect.
 - **Exit:** save/load round-trip tests; mission slice scripts NPCs.
 
-### N6 - Post-M2 (not committed)
-Full wanted ladder (07; M2 has the police **archetype** only [Architect ruling 7]), rickshaw hail/boarding, weather/Friday tables, festival hooks, advanced weaving, additional archetypes, optional worker-thread Lite update, optional Godot navigation helper.
+### N6 - Post-M2 (outside the M2 cap and scope)
+Full wanted ladder (07; M2 has the police **archetype** only [Architect ruling 7]), rickshaw hail/boarding, weather/Friday tables, festival hooks, advanced weaving, additional archetypes, optional worker-thread Lite update, optional `NavigationServer3D` / `NavigationAgent3D` helper in `extensions/npc`.
 
 ## 3. Risks (NPC view) [P]
 
@@ -61,7 +61,7 @@ Full wanted ladder (07; M2 has the police **archetype** only [Architect ruling 7
 | Missing sidewalk / `poi` / density tile layers | stopgaps in 03; `contract-request` drafts (not yet filed) |
 | `vehicles_approaching` not yet in Vehicle's header | static fallback; weaker crossing realism; `contract-request` drafted, not filed |
 | Thermal throttling on Air | heat-soaked numbers; reserve 0.20 ms; cost-unit governor |
-| Windows performance unmeasured | portable rules, T5, scaling, community JSONs [A: ADR-010] |
+| Windows performance unmeasured | portable rules, T5, scaling, tester JSONs [A: ADR-010] |
 | Interface drift | contract-first PRs; consume only [A] items; adapter isolates input schema versions |
 
 ## 4. Out of scope (default)

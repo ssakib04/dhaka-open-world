@@ -102,7 +102,7 @@ When a corridor is blocked or narrower than the agent, the planner switches to t
 
 - **Lite**: edge-follow with lateral lane offset and a cheap longitudinal separation using a per-edge ordered list. No pairwise search.
 - **Animated/Full**: neighbour avoidance via a uniform spatial hash (cell about 2-3 m) in the library; reciprocal velocity obstacles or a simpler repulsion model. Deterministic iteration order.
-- **Godot navigation** (`NavigationServer`/`NavigationAgent`) is optional for Animated/Full local avoidance in the adapter, decided at S-0 once its cost is measured. ARCHITECTURE §3 lists "Godot navigation (near)"; taken literally this would be engine code in the NPC path, so the library result is authoritative and Godot navigation is a helper [P]. [Q]: who bakes a navmesh and where (World Gen module vs NPC).
+- **Godot navigation** (`NavigationServer3D` / `NavigationAgent3D`) is optional for Animated/Full local avoidance in `extensions/npc`, decided at S-0 once its cost is measured. The library result in `libs/dow_npc_logic` is authoritative; Godot navigation is a helper [P]. [Q]: who bakes a navmesh and where (World Gen module vs NPC).
 
 Output to the adapter per agent: ENU position, heading, speed, gait tag, grounded Z (from edge polyline interpolation; `IWorldQuery::ground_z` only for Full) [P].
 
@@ -113,4 +113,4 @@ No footway data: kerb corridors. No Traffic query: static danger by road class a
 ## 10. Answered vs open
 
 Answered: coordinate frame, tile size, `IWorldQuery` methods and semantics; road-graph contract is **`dow-road-graph/1.1`** [Architect ruling 10]; sidewalk / `poi` registry / optional density grid are requested tile layers, with room in the tile schema [Architect ruling 5].
-Open: official 1.1 field catalog pending the Architect's next architecture commit [Q]; refuge islands and blockage-write API [Q]; navmesh baking owner [Q]; Godot `NavigationServer` versus library-authoritative navigation [Q]; informal-seam data convention once the 1.1 schema is in hand [P].
+Open: official 1.1 field catalog pending the Architect's next architecture commit [Q]; refuge islands and blockage-write API [Q]; navmesh baking owner [Q]; `NavigationServer3D` versus library-authoritative navigation [Q]; informal-seam data convention once the 1.1 schema is in hand [P].
