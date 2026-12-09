@@ -1,96 +1,60 @@
-# Perception model
+# 06 — Perception model (Godot-aligned)
 
-**Status:** Draft v0.1 — engine-agnostic  
-**Related:** [architecture](01-npc-architecture.md), [behaviour](02-behavioural-system.md), [police](07-police-ai-wanted.md)
+**Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
 
-## 1. Role of perception
+## 1. Role
 
-Perception is how the living city *notices*: a horn, a crash, a shout, the player running, an officer approaching, a stall being set up. It feeds utility interrupts, crowd recede, witness reports, and police awareness. It is not a stealth-sim of military sensors. It should feel human: partial, noisy, short-memoried, and worse in a loud street than in a quiet para.
+Perception is how the living city notices: a horn, a crash, a shout, the player running, an officer approaching. It feeds interrupts, crowd recede, witness reports and police awareness. It is human-like (partial, noisy, short-memoried), not military sensors. It must fit the 0.05 ms perception slice plus the Full/Animated slices (04 §5) [P].
 
-Only L0 (Hero) and L1 (Simulated) run personal perception. L2 may react to a very loud event in a radius. L3–L4 do not perceive.
+## 2. Integration with the event bus
 
-## 2. Stimuli
+[A] Events are `{tag, source_id, pos_enu, payload(json)}`, tag style `Dow.<Module>.<Event>`; the bus lives in `libs/dow_core` (engine-free) and is bridged to Godot signals; **Gameplay owns it**; publishers must not depend on subscribers [A: INTEGRATION §3.6].
 
-A stimulus is a typed event or a queried world fact, not a unique object type per sense.
+**[Architect ruling 3]** Tags NPC emits are `Dow.Npc.<Event>` (example: `Dow.Npc.SawVehicle`). **NPC publishes; Mission, Audio and Gameplay subscribe.** The unofficial names `npc_saw_gunshot` and `npc_saw_crash` are **renamed and retired**. A `contract-request` issue assigned to the Architect is drafted (not filed) in [contract-requests-DRAFT.md](contract-requests-DRAFT.md).
 
-```
-Stimulus {
-  type        // Horn, Brake, Crash, Shout, Shot, Footfall, PlayerVisible,
-              // OfficerVisible, VehicleApproach, Alarm, PublicCall, …
-  position
-  instigator  // entity id if any
-  intensity   // 0..1 after source strength
-  radius      // max travel, before masking
-  lifetime
-  tags        // e.g. player-related, violent, traffic, social
-}
-```
+World-side stimuli remain other modules' tags (for example `Dow.Vehicle.Crash` [A]). NPC *consumes* those, runs perception, and *publishes* `Dow.Npc.Saw*` / `Dow.Npc.WitnessReport` when an agent actually noticed. Who publishes gunshot/shout/alarm *stimuli* (Gameplay, once weapons exist) is still [Q] and is not in M2 scope.
 
-Sources: Vehicle/Traffic (horn, approach, crash), gameplay (shots, alarms, wanted flashes), NPC themselves (shout, hail), a player movement/stance publisher, World/audio (azan as a *place-pulse*, not a command to animate prayer unless later designed carefully).
+| Direction | Tag | Notes |
+|---|---|---|
+| NPC publishes | `Dow.Npc.SawVehicle` | Architect's example |
+| NPC publishes | `Dow.Npc.SawCrash` | replaces `npc_saw_crash` |
+| NPC publishes | `Dow.Npc.SawGunshot` | replaces `npc_saw_gunshot`; unused until weapons exist |
+| NPC publishes | `Dow.Npc.WitnessReport`, `Dow.Npc.CrowdPulse` | see §6 and 05 |
+| NPC reads | `Dow.Vehicle.Crash` [A], `Dow.Vehicle.Horn` [P] | stimuli |
+| NPC reads | `IPlayerState`, `IWorldClock` | **not** bus tags; read-only interfaces in `libs/dow_core`, Gameplay-owned [Architect ruling 7] |
+| NPC reads | weather | still [Q]; no M2 signal |
 
-## 3. Sight
+## 3. Tier rules [P]
 
-**Model.** A forward cone (FOV), a max range, and an occlusion query against world geometry (and large vehicles). Acuity falls with distance and with angle from the facing direction. Moving, unusual, or threat-tagged targets are easier to pick than still background people.
+| Tier | Perception |
+|---|---|
+| Statistical | none |
+| Lite | none; may be woken (promoted) by a loud event in a radius |
+| Animated | cheap: event inbox + range check; no ray queries; short memory |
+| Full | sight cone + occlusion (capped ray queries through `IWorldQuery::raycast`), hearing with masking, memory ring, attention/suspicion |
 
-**Recognition is not binary.** At long range an agent may register "a person running" without "the player." Identity confidence ramps with distance, duration of view, and distinctiveness (a unique vehicle, a recent interaction). Police use the same model with different curves (see wanted doc), not a magic "always know the player" flag at street scale.
-
-**LOD.** L0: cone + occlusion at a decent rate. L1: cheaper cone, coarser occlusion (maybe only against a simplified world or last-known cover), lower rate. Both are budgeted; not every L1 traces every frame.
-
-**Illumination and weather** (if the world publishes them) shorten range at night and in heavy rain. Optional in v1 if those signals exist.
-
-## 4. Hearing
-
-**Model.** Spheres (or capsules along a street canyon if we later get a cheap acoustic hint) with intensity falling by distance. Urban **masking**: a busy arterial raises the noise floor, so a far horn or footfall is dropped. A quiet residential street at night does the opposite.
-
-Different types travel differently (a shot or crash much farther than a shout; a horn mid-range). Hearing does not require line of sight, but a very large building between source and listener can cut intensity if we have a cheap blockage test. If we do not, distance + noise floor is enough for v1.
-
-**Habituation.** Repeated identical horns in a short window lose interrupt power. A sudden crash after quiet does not.
-
-## 5. Memory
-
-Each L0/L1 agent has a small **ring buffer**, not a knowledge graph.
-
-| Band | Horizon | Contents |
-|------|---------|----------|
-| **Immediate** | ~1–5 s | Stimuli still in the inbox; drives this instant's interrupt |
-| **Short-term** | tens of seconds to a few minutes | Last threat direction, last interesting object, "I am crossing," a vendor just served |
-| **Episodic seeds** | until promotion loss or a longer timeout | A player who bumped them, an officer who questioned them, the stall they use every day (from schedule, not learned AI) |
-
-Memories decay. They store: type, position or heading, instigator if known, confidence, and a timestamp. When an agent demotes from L0 to L1, keep a compact seed; from L1 to L2, drop personal memory except "this entity was important" flags the director may use to promote them again.
-
-There is no long-term citywide memory of every civilian in v1. The **wanted system** holds the persistent gameplay memory (last known player area, witness reports). Civilians just contribute packets.
-
-## 6. Attention and suspicion
-
-L0 agents (and L1 at a coarser grain) have an **attention** slot: what they are facing and, if relevant, a suspicion score toward the player or a disturbance.
-
-Suspicion rises with odd motion (sprinting in a quiet zone, repeated near-misses, a visible weapon if that gameplay exists) and falls with time and with "normal" context (lots of people run for a bus). Crossing a threshold can cause Watch, Recede, or a **witness packet**. It should not cause civilians to become fighters.
-
-Police officers use a stricter attention curve and can enter a "watching / approaching to question" activity without civilians doing the same.
-
-## 7. Witness reports
-
-When a civilian (L0/L1) has enough confidence that a **gameplay-relevant** event involved the player (a hit-and-run, a visible assault, a shot), they may emit a witness packet to the police/wanted module:
+## 4. Stimuli [P]
 
 ```
-WitnessPacket { time, position, event_type, player_confidence, heading_if_any, reporter_id }
+Stimulus { type, pos_enu, instigator (DowId or none), intensity 0..1, radius_m, lifetime_s, tags }
 ```
+Stored in a spatial hash (about 8-16 m cells) so agents query neighbours, not the whole list. A global event (shot, crash) is **one broadcast** with distance falloff, not N traces.
 
-Packets can be delayed, incomplete, or wrong about heading. Not every witness reports; haste, fear, and role weights apply. This is the main way ordinary people connect to the wanted ladder. There is no omniscient CCTV in v1 unless design later adds a specific system.
+## 5. Sight, hearing, memory
 
-## 8. Performance
+- **Sight (Full)**: forward cone, max range, acuity falling with distance and angle; moving/unusual targets more salient; recognition of the **player** ramps with distance and time rather than flipping on. Occlusion by `IWorldQuery::raycast` (thread-safe, never blocks [A]); ray count per frame capped (about <= 16 total) [P]. Night/time-of-day modifiers use `IWorldClock` [Architect ruling 7]. Weather modifiers only if a weather signal exists later [Q].
+- **Hearing (Full/Animated)**: intensity falls with distance and a **noise floor** that rises on busy arterials (urban masking). **Habituation**: repeated identical horns lose interrupt power; a crash after quiet does not. No acoustic geometry; distance and noise floor only for M2.
+- **Memory (Full)**: small ring buffers: immediate (about 1-5 s), short-term (tens of seconds to a few minutes), episodic seeds (until demotion/timeouts). Stores type, position/heading, instigator, confidence, timestamp. Demotion Full->Animated keeps a compact seed; Animated->Lite drops personal memory except an "important" flag. No city-wide long memory of civilians.
 
-Perception is easy to overspend. Rules:
+## 6. Witness reports [P]
 
-- Stimuli are spatial (a grid or hash) so agents query neighbours, not the world list.
-- Sensor systems run at tier rates inside the think budget.
-- Occlusion tests are pooled and culled by range.
-- A global event (shot, big crash) is one broadcast with distance falloff, not N traces.
+When a Full (or capable Animated) agent has enough confidence that a gameplay-relevant event involved the player, it may emit `Dow.Npc.WitnessReport` `{time, pos_enu, event_type, player_confidence, heading_if_any, reporter DowId}` on the bus (Mission, Audio and Gameplay may subscribe [Architect ruling 3]). Reports can be delayed, incomplete or wrong. The wanted/police logic (07) consumes them. No omniscient CCTV in v1.
 
-## 9. Open questions
+## 7. Determinism and cost
 
-- Does gameplay include weapons, stealth, or disguise? Curves change if yes.
-- Is there a shared line-of-sight / audio service already planned by the Architect, or do we own cheap queries?
-- CCTV, traffic cameras, or phone-footage flavour for later wanted rungs?
-- How much false-negative is fun vs frustrating when the player is trying to escape?
+Per-agent perception RNG is seeded from the `DowId` and the sim tick [A: seeds explicit]. All sensor work is budgeted per tick and staggered; sensors must not allocate [A].
 
+## 8. Answered vs open
+
+Answered: bus ownership/format; `Dow.Npc.<Event>` publish/subscribe rule and the rename of `npc_saw_*` [Architect ruling 3]; `IWorldClock` / `IPlayerState` [ruling 7]; `IWorldQuery::raycast` exists and is non-blocking.
+Open: `Dow.Vehicle.Horn` (and brake) as a Vehicle-owned tag [P/Q]; weather [Q]; weapons/stealth in scope [Q]; shared LOS/audio service vs ours [Q]. The event-tag `contract-request` is drafted, not filed.
