@@ -1,0 +1,145 @@
+{
+  "area": "AREA-MIR10",
+  "chapter": "CHAP-03",
+  "characters": [
+    "CH-001",
+    "CH-003",
+    "CH-023"
+  ],
+  "choices": [],
+  "difficulty_rating": 1,
+  "generator": {
+    "git_sha": "d17f73d7641463007a29337a42d1e3c6928686f3",
+    "tool": "hand-authored",
+    "version": "0.1.0"
+  },
+  "id": "M-004",
+  "notes": "Dec 31 ship mission 1 of 3. Beginning: Nila hears about a wet page at the tea stall, takes the CNG, and reaches the circle. About 5 minutes. Scene budget while this runs: 60 animated pedestrians, 400 statistical, 30 simulated vehicles, all archetype vehicle.cng. Counts include ambient traffic and are not added again by the mission. No cutscene. Dialogue is a text box.",
+  "prerequisites": {
+    "all": [
+      {
+        "flag": "FLAG_NEW_GAME"
+      }
+    ]
+  },
+  "replay": {
+    "allowed": true,
+    "mode": "retry"
+  },
+  "rewards": {
+    "cash_bdt": 0,
+    "flags_set": [
+      "FLAG_M004_DONE"
+    ],
+    "items": [],
+    "standing": [
+      {
+        "area": "AREA-MIR10",
+        "delta": 5
+      }
+    ],
+    "unlocks": []
+  },
+  "schema_version": "0.1.0",
+  "skill_tags": [
+    "driving",
+    "social"
+  ],
+  "stages": [
+    {
+      "checkpoint": true,
+      "id": "S1",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "target": "L-011",
+            "text": {
+              "en": "Go to Apa'r Cha"
+            },
+            "type": "goto"
+          },
+          {
+            "id": "O2",
+            "target": "CH-003",
+            "text": {
+              "en": "Talk to Rahela"
+            },
+            "type": "talk"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "The stall"
+      }
+    },
+    {
+      "checkpoint": true,
+      "fail_conditions": [
+        {
+          "after_s": 180,
+          "result": "fail",
+          "type": "TIME_OUT"
+        }
+      ],
+      "id": "S2",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "text": {
+              "en": "Get in the CNG"
+            },
+            "type": "drive",
+            "vehicle": "vehicle.cng"
+          },
+          {
+            "id": "O2",
+            "target": "L-010",
+            "text": {
+              "en": "Drive to the circle"
+            },
+            "type": "goto"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "The circle"
+      }
+    }
+  ],
+  "start": {
+    "location": "L-011",
+    "trigger": "walk_into_marker"
+  },
+  "systems_needed": [
+    "npc.dialogue",
+    "save.checkpoint",
+    "ui.dialogue",
+    "ui.waypoint",
+    "vehicle.cng"
+  ],
+  "tags": [
+    "m2",
+    "ship",
+    "mirpur10"
+  ],
+  "title": {
+    "bn": "আড্ডা",
+    "en": "Adda"
+  },
+  "type": "main",
+  "world_state": {
+    "traffic_density": "heavy",
+    "vehicle_class_id": "vehicle.cng",
+    "weather": {
+      "allowed": [
+        "clear",
+        "overcast"
+      ],
+      "mode": "allowed"
+    }
+  }
+}

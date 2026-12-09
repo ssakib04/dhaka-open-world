@@ -7,12 +7,12 @@
   "choices": [],
   "difficulty_rating": 2,
   "generator": {
-    "git_sha": "57b2845561c7407eaf3bafa578d3252897b9855e",
+    "git_sha": "d17f73d7641463007a29337a42d1e3c6928686f3",
     "tool": "hand-authored",
     "version": "0.1.0"
   },
   "id": "SA-008",
-  "notes": "CNG only. If L-014 is outside the 0.5 km core, both drive targets stay L-010 and the drop-off is another arm of the circle. Peaks include ambient sim: Full 1, Animated 60, Statistical 400, vehicles simulated 30, full mesh 8, full physics 1, class cng. Cash is a design placeholder.",
+  "notes": "CNG only. If L-014 is outside the 0.5 km core, both drive targets stay L-010 and the drop-off is another arm of the circle. Peaks include ambient sim: Full 1, Animated 60, Statistical 400, vehicles simulated 30, full mesh 8, full physics 1, archetype vehicle.cng. Cash is a design placeholder.",
   "prerequisites": {
     "all": [
       {
@@ -71,7 +71,7 @@
             },
             "time_limit_s": 180,
             "type": "drive",
-            "vehicle": "cng"
+            "vehicle": "vehicle.cng"
           },
           {
             "id": "O4",
@@ -81,7 +81,7 @@
             },
             "time_limit_s": 180,
             "type": "drive",
-            "vehicle": "cng"
+            "vehicle": "vehicle.cng"
           }
         ],
         "mode": "sequence"
@@ -105,7 +105,7 @@
   "tags": [
     "m2",
     "repeatable",
-    "cng"
+    "vehicle.cng"
   ],
   "title": {
     "bn": "ভাড়া",
@@ -114,7 +114,7 @@
   "type": "side",
   "world_state": {
     "traffic_density": "heavy",
-    "vehicle_class_id": "cng",
+    "vehicle_class_id": "vehicle.cng",
     "weather": {
       "allowed": [
         "clear",

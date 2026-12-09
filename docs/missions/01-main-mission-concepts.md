@@ -183,7 +183,7 @@ Side content (SA-xxx) unlocks progressively; see `docs/missions/02-side-activiti
 
 ## Full-arc prerequisites (not the Milestone 2 files)
 
-The chain above is the full game. `data/missions/M-004.json` does **not** wait on `FLAG_M003_DONE`. Milestone 2 starts it from `FLAG_NEW_GAME`, because M-001 through M-003 are outside the 0.5 km core. When those missions are built, the prerequisite in that JSON changes back to `FLAG_M003_DONE` and `schema_version` bumps if the change is breaking. Deferred missions are not serialized.
+The chain above is the full game. `data/missions/m-004.json` does **not** wait on `FLAG_M003_DONE`. Milestone 2 starts it from `FLAG_NEW_GAME`, because M-001 through M-003 are outside the 0.5 km core. When those missions are built, the prerequisite in that JSON changes back to `FLAG_M003_DONE` and `schema_version` bumps if the change is breaking. Deferred missions are not serialized.
 
 ## Systems-needed rollup (for engineers)
 | System | Missions | Priority |
