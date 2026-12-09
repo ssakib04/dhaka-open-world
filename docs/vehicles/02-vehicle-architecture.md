@@ -149,3 +149,11 @@ No platform-specific APIs outside `libs/dow_core/platform/` (Architect-owned). P
 - Min turning radius vs sourced figures (Premio 5.3 m [S23], HiAce 5.0 m [S33], Yodha 12.5 m dia [S36]).
 - Tip-over threshold for CNG ≈0.45–0.5 g [EST].
 - Report discrepancies instead of tuning silently.
+
+## 14. Language and test runner
+
+ADR-002 and `docs/architecture/coding-standards.md` (feature/architecture `57b2845`) fix the `libs/` language: **C++20**, no engine headers, CMake, unit tests on the free runners. Those docs name Catch2 or GoogleTest and do not pin a version or a download. This pack uses a small assert harness in each test executable and CTest, so the tests build with nothing beyond the system compiler. Command:
+
+`cmake -S libs -B build/libs -DCMAKE_CXX_COMPILER=g++ && cmake --build build/libs && ctest --test-dir build/libs --output-on-failure`
+
+Godot scenes under `game/` are GDScript. Headless checks use the official Godot 4.7.2 editor binary (`--headless`). S-0 has not pinned the patch; 4.7.2 is the latest 4.7 stable used to run the tests, not a project pin. No `project.godot` existed on `develop` or `feature/architecture`, so `game/project.godot` was added at the Architect's path rather than a second project root. Gameplay still owns that file.

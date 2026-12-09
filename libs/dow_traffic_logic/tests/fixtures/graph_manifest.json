@@ -1,0 +1,9 @@
+{
+  "schema": "dow-road-graph/1.1",
+  "schema_version": "1.1",
+  "drivingSide": "left",
+  "chunk_size_m": 256,
+  "halo_m": 48,
+  "chunks": ["chunk_+0_+0.json"],
+  "source_note": "Reduced from the abridged chunk_+0_+0 excerpt in docs/architecture/road-graph-export-feasibility.md section 9.8 at commit 5a0d42d. The generated out/road_graph directory is not in git. Centerline points are only the coordinates printed in that excerpt. The restriction object is the synthetic shape printed in the same section, not a measured OSM relation. The signal POI uses the documented type/edge/s_m fields; s_m 18.52 is the World Gen-reported distance of manned node 5777604796 to a roundabout entry, not a surveyed point on this edge."
+}
