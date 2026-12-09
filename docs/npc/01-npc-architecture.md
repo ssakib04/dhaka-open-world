@@ -227,16 +227,19 @@ Stat counters under `dow_stat/npc/*` [A pattern]: `count_statistical`, `count_li
 
 ## 11. Engine mapping (Godot, one engine, options for the hot spots)
 
-| Concern | Choice |
-|---|---|
-| Crowd storage | Own SoA (above); no ECS framework, no Mass [A: ADR-006] |
-| Rendering | MultiMesh per tile per archetype (S/L), pooled skinned nodes (A/F) — **not** charged to the 1.5 ms logic budget [Architect ruling 1] |
-| GDExtension | godot-cpp, C++20; fills MultiMesh buffers directly [A: ADR-001 evidence]; adapter sync **is** inside the 1.5 ms |
-| Navigation | Library A* on the ped network (all tiers); Godot NavigationServer only optional for Animated/Full local avoidance, decided at S-0 [P] [Q: not ruled] |
-| Behaviour | Own utility + compact task-graph VM in the library; no Godot BT plugin dependency (free-only, engine-free) [P] |
-| Physics | Full tier only, kinematic body; no physics for Animated/Lite [A]. Charged to the separate "NPC animation + character physics <= 1.5 ms" line [Architect ruling 1] |
-| Audio | Events to the Audio module via the bus, tags `Dow.Npc.<Event>` [Architect ruling 3] |
-| Clock / player | Read-only `IWorldClock`, `IPlayerState` from `dow_core` [Architect ruling 7] |
+v1 listed Unreal and Unity options side by side. That table is replaced by the Godot 4 mapping below. Mass/DOTS concepts map to Godot 4 as `MultiMeshInstance3D`, `NavigationServer3D` / `NavigationAgent3D`, GDExtension, `Node` / `Resource`, and signals.
+
+| Concern | Choice | Godot 4 |
+|---|---|---|
+| Crowd storage | Own SoA (above); no ECS framework, no Mass [A: ADR-006] | Not Mass/DOTS. Statistical/Lite: `MultiMeshInstance3D` (one per tile per archetype). Animated/Full: pooled character nodes |
+| Rendering | MultiMesh per tile per archetype (S/L), pooled skinned nodes (A/F) — **not** charged to the 1.5 ms logic budget [Architect ruling 1] | `MultiMeshInstance3D` for Statistical/Lite; pooled skinned `Node3D` characters for Animated/Full |
+| GDExtension | godot-cpp, C++20; fills MultiMesh buffers directly [A: ADR-001 evidence]; adapter sync **is** inside the 1.5 ms | GDExtension (godot-cpp), C++20 |
+| Navigation | Library A* on the ped network (all tiers); Godot NavigationServer only optional for Animated/Full local avoidance, decided at S-0 [P] [Q: not ruled] | `NavigationServer3D` / `NavigationAgent3D` optional for Animated/Full local avoidance only; library A* stays authoritative |
+| Behaviour | Own utility + compact task-graph VM in the library; no Godot BT plugin dependency (free-only, engine-free) [P] | Library VM; presentation data is `Node` / `Resource` |
+| Physics | Full tier only, kinematic body; no physics for Animated/Lite [A]. Charged to the separate "NPC animation + character physics <= 1.5 ms" line [Architect ruling 1] | Full-tier kinematic body on the character `Node` |
+| Audio | Events to the Audio module via the bus, tags `Dow.Npc.<Event>` [Architect ruling 3] | Bus tags bridged to Godot signals |
+| Clock / player | Read-only `IWorldClock`, `IPlayerState` from `dow_core` [Architect ruling 7] | Read-only interfaces from `dow_core`, injected by the adapter |
+| Mass / DOTS concepts | Retired as the engine mapping [A: ADR-001, ADR-006] | `MultiMeshInstance3D`, `NavigationServer3D` / `NavigationAgent3D`, GDExtension, `Node` / `Resource`, signals |
 
 ## 12. Answered vs open
 
