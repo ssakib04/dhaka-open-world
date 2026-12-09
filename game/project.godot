@@ -1,0 +1,16 @@
+; Minimal project so headless mission tests can boot.
+; Gameplay owns the real game/project.godot once their module lands.
+; This file only names the mission autoload. It does not add their gameplay
+; or save autoloads, which are not in the tree yet.
+
+config_version=5
+
+[application]
+
+config/name="Dhaka Open World"
+config/features=PackedStringArray("4.7")
+run/main_scene=""
+
+[autoload]
+
+MissionHost="*res://modules/mission/mission_host.gd"
