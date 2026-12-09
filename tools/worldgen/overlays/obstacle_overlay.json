@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_comment": "Hand-authored obstacle overlay (MRT-6 viaduct decks, piers, other overhead structures). Intentionally EMPTY: no measurements have been taken or invented. See README.md and obstacle_overlay.schema.json.",
+  "obstacles": []
+}
