@@ -1,0 +1,6 @@
+add_library(dow_vehicle_api INTERFACE)
+target_include_directories(dow_vehicle_api INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(dow_vehicle_api_tests tests/test_vehicle_api.cpp)
+target_link_libraries(dow_vehicle_api_tests PRIVATE dow_vehicle_api)
+add_test(NAME dow_vehicle_api_tests COMMAND dow_vehicle_api_tests)
