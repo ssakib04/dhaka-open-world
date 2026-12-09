@@ -1,135 +1,110 @@
-# Dependencies and interfaces
+# 08 — Dependencies and interfaces (Godot-aligned)
 
-**Status:** Draft v0.1 — engine-agnostic  
-**Audience:** World Generation, Vehicle/Traffic, Chief Architect, GTA-1
+**Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open. Names are used exactly as the Architect spells them. `contract-request` drafts are in [contract-requests-DRAFT.md](contract-requests-DRAFT.md) and have **not been filed**. This role does not edit other owners' paths.
 
-This is the shopping list NPC/Police need from other teams, plus what we will publish back. Names are contractual, not engine types. Until the Architect standardises an IDL or header style, treat these as the agreed *shapes*.
+## 1. What the Architect defines for NPC [A] plus rulings
 
-## 1. World Generation — data inputs
+| Item | Definition (source) |
+|---|---|
+| `NpcLod` | `enum class NpcLod { Statistical, Lite, Animated, Full }` (INTEGRATION §3.4, ADR-006) |
+| `NpcIntent` | `{ IntentKind kind; Vec3d target_enu; DowId target_id; float urgency01; }`, `IntentKind` = Walk, Wait, Cross, Flee, EnterVehicle, Interact, Idle |
+| `INpc` | `id()`, `lod()`, `push_intent(const NpcIntent&)`, `state() -> NpcState` (pos, velocity, activity, health01), `set_scripted(bool)` (scripted NPCs excluded from crowd recycling) |
+| `ICrowdBudget` | `set_budget(const CrowdBudget&)`: max per LOD, spawn radius, density multiplier per zone. **Concrete `CrowdBudget` fields are proposed in [01](01-npc-architecture.md) §9.2** [P, invited by Architect ruling 2] |
+| `INpcFactory` | named in INTEGRATION §4 for Mission scripted spawns (`scripted=true`). **Concrete proposal in [01](01-npc-architecture.md) §9.2** [P, invited by ruling 2] |
+| Header | `libs/dow_npc_logic/include/dow/npc.h`; adapters in `extensions/npc`, `game/modules/npc` |
+| Types | `DowId` (uint64), `Vec3d {double x,y,z}` ENU metres |
+| `Seat` | Shared; Architect defines it in `libs/dow_core` as `Driver`, `FrontPassenger`, `Rear[n]`. **Do not redefine it.** [Architect ruling 2] |
+| `IWorldClock`, `IPlayerState` | Read-only; Gameplay-owned; headers in `libs/dow_core`. Clock is time of day only in M2. [Architect ruling 7] |
+| Event bus | `{tag, source_id, pos_enu, payload(json)}`, tags `Dow.<Module>.<Event>`; Gameplay owns; implemented in `libs/dow_core`. NPC emits `Dow.Npc.<Event>` and publishes; Mission, Audio and Gameplay subscribe [Architect ruling 3] |
+| Save | **`IDowSaveParticipant`** [Architect ruling 4; `ISaveParticipant` is wrong] |
+| Spawn rules | only NPC spawns ambient pedestrians; Mission uses factory with `scripted=true`; every entity has `DowId`, owner module, despawn policy |
+| Vehicle entry | NPCs enter vehicles only via `IVehicle::request_enter(agent, Seat)` / `exit(agent)` |
+| Driver split | Vehicle and Traffic owns the vehicle and its driver entity; NPC supplies the human behaviour layer through a driver-behaviour interface [Architect ruling 8] |
+| Data | Road graph **`dow-road-graph/1.1`** [Architect ruling 10]; WorldTile (256 m) plus requested tile layers [ruling 5]; `IWorldQuery` |
+| Rendering | Statistical/Lite are SoA owned by `dow_npc_logic`; **one MultiMesh per tile per archetype** |
+| Budgets | Crowd **logic + adapter sync** <= 1.5 ms / 460 (<= 400 S/L, <= 60 A, <= 8 F); separate Proposed "NPC animation + character physics <= 1.5 ms" inside the 8 ms game-thread total; S-0 C3 measures both [Architect rulings 1, 11] |
+| CMake / tests | Architect owns root `CMakeLists.txt`, `cmake/`, `CMakePresets.json`. This lib owns `libs/dow_npc_logic/CMakeLists.txt`, `mocks/`, `tests/` (CTest). QA owns `/tests/**` [Architect ruling 9] |
+| Process | PRs into `develop`; contract-first; every PR states contract impact, commands run + results, perf impact; Conventional Commits; no claim without evidence |
 
-Without these, pedestrians can only wander a bare mesh (if one exists). Priority is ordered.
+`VehicleSpawn` remains Vehicle-owned and is not defined here.
 
-### 1.1 Required for a first vertical slice
+## 2. World Generation: what NPC consumes
 
-| Asset | What we need | Why |
-|-------|--------------|-----|
-| **Footway / sidewalk graph** | Connected corridors with width, surface quality, blockage flags, and edge costs. Nodes at corners, stand entries, stall gaps, and crossing attachments. Units and a coordinate frame documented. | Preferred pedestrian paths |
-| **Walkable mesh** | Continuous walkable surface (or a set of meshes with a merge rule) for off-graph space: yards, forecourts, market floors. A "not walkable" mask for interior-only or hazard areas. | Local path repair, plazas, compounds |
-| **Road / carriageway layer** | Driveable polygons or a road graph we can cost as *pedestrian-walkable with danger*. Edge-of-kerb polylines for walk-along. Direction and class (arterial, lane, alley). | Informal walking and crossing |
-| **Crossing annotations** | Formal crossings (if any), intersection nodes, mid-block seams, refuge islands. A seam can be a short transverse edge with a quality score. | First-class crossing |
-| **Zones** | Polygons or tile tags: land use (business, residential, market, civic, campus, transport), plus ids we can key tables on. | Role mix and density |
-| **Density maps / curves** | Per-zone (or per-tile) target density by time of day and day type, plus a cap. | Population director |
-| **POIs** | See the catalog below. A point or a small volume, a type, open-hours if known, and a facing where it matters. | Schedules, adda, stands, vendors, police |
+### 2.1 Road graph [Architect ruling 10]
 
-### 1.2 POI catalog (minimum types)
+The contract is **`dow-road-graph/1.1`**. The Architect's v0.1 is superseded. See [03](03-pedestrian-navigation.md) §2 for how NPC will consume World Gen's 1.1 exporter until the official schema file is in the architecture commit. The `network` module hides field names behind one adapter.
 
-- Tea stall (with **loiter slots** and a frontage edge, not a single point)
-- Vendor pitch / stall (footprint + service front)
-- Rickshaw stand, CNG stand, bus stop
-- Market aisle entry / market zone marker
-- Campus or school gate
-- Office / workplace cluster (can be coarse)
-- Mosque / gathering point used only as **flow attractor** at published times (no requirement to animate ritual in v1)
-- Police duty point (junction), station / outpost, detention drop
-- Shelter (awning, arcade, underpass) for rain
-- Optional later: construction gate, waste point, ferry/terminal, park bench rails
+`IWorldQuery` is unchanged: `ground_z`, `raycast`, `tile_for`, `is_tile_loaded`, `nearest_road_edge`, `land_use`, `pois_near(kind, pos, radius)`; thread-safe, `Unknown` for unloaded tiles, non-blocking [A].
 
-### 1.3 Strongly desired for slice 2
+### 2.2 Requested tile layers [Architect ruling 5]
 
-- Dynamic blockage hooks (or a runtime-writable cost) so a parked car or an opened stall can close a footway.
-- Standing-water / monsoon cost if weather exists.
-- Crowd-flow hints: major commute corridors, one-way pedestrian preferences if any.
-- Indoor-or-door spawn pockets so we can birth and cull off-camera.
-- Name / neighbourhood labels for debug and for district wanted.
+File `contract-request` issues to the **Architect and World Gen** (drafted, not filed) for:
 
-### 1.4 Query interface we would like World Gen (or a runtime nav service) to own
+| Layer | Purpose |
+|---|---|
+| `sidewalk` line class | Explicit sidewalk / footway geometry |
+| `poi` point layer with a `kind` registry (`tea_stall`, `school`, …) | Archetype anchors (adda, campus, police duty, etc.) |
+| Optional per-tile `density` grid | Population director targets |
 
-```
-FindPedPath(from, to, role_flags) -> Corridor
-GetFootwayAt(position) -> edge | none
-GetNearestCrossing(position, destination_hint) -> crossing | seam
-QueryPoi(type, origin, radius) -> list
-QueryZone(position) -> zone_id, land_use
-GetDensityTarget(zone_id, clock) -> target, cap, role_mix
-IsWalkable(position) -> bool
-PaintBlockage(area, cost, lifetime)   // runtime
-```
+The Architect is leaving room for them in the tile schema. Until they ship, stopgaps are 1.1 `footpath_*` widths + derived kerb corridors, existing `props`/`pois`/`landuse`, and `ICrowdBudget` multipliers.
 
-If World Gen only ships *assets* and a different team ships the *runtime nav service*, that split should be named by the Architect. NPC should not invent a second world format.
+### 2.3 Still not covered [Q]
 
-### 1.5 What we do not need World Gen to do
+Runtime blockage-write API; pedestrian navmesh baking owner; standing water; indoor/doorway spawn pockets (derive from footprints and edges as a stopgap). Informal-seam convention depends on the official 1.1 schema.
 
-- Choose individual pedestrian paths at runtime.
-- Simulate crowds.
-- Author every tea drinker. Slots and type are enough; we fill them.
+## 3. Vehicle & Traffic: interfaces
 
-## 2. Vehicle / Traffic — runtime interfaces
+Existing [A]: `IVehicle`, `IVehicleFactory`, `ITrafficQuery` (`signal_state`, `nearest_lane`, `lead_vehicle`, `request_spawn_zone`, `set_density`), `VehicleState`.
 
-### 2.1 We need to read
+**[Architect ruling 6]** Add `ITrafficQuery::vehicles_approaching(point, radius, horizon_s)` returning id, position, velocity, time-to-point; **read-only, main-thread; owned by Vehicle**. Agree the signature via a `contract-request` to Vehicle (drafted, not filed). This role accepts the signature and will not invent a parallel query.
 
-```
-QueryVehicles(area) -> { id, class, pose, velocity, bounds, motion_state }
-TimeToArrival(vehicle_id, point_or_corridor) -> seconds | none
-SubscribeTrafficEvents(area) -> Horn, Brake, Crash, Approach
-GetLaneOccupancy(link_or_area) -> coarse field   // optional but useful
-```
+**[Architect ruling 8]** Vehicle and Traffic owns the vehicle and its driver entity; NPC supplies the human behaviour layer through a driver-behaviour interface (covers rickshaw pullers). The C++ surface is still [P] (sketch in [05](05-pedestrian-vehicle-interaction.md) §7).
 
-### 2.2 We will publish
+**[Architect ruling 2]** `Seat` is in `libs/dow_core` (`Driver`, `FrontPassenger`, `Rear[n]`); do not redefine it.
 
-```
-PedIntent { corridor, type: Cross | WalkAlong | Weave, priority, expiry }
-HailRequest { stand_or_curb, passenger, destination_hint }
-LaneBlockage { area, source: crowd | vendor | checkpoint }
-CrowdPulse { recede | panic, area, strength }
-```
+Still requested [P], not ruled:
 
-### 2.3 Joint requests (police and service vehicles)
+| # | Request | Note |
+|---|---|---|
+| 1 | Events `Dow.Vehicle.Horn`, brake, near-miss/strike (impulse ownership) | perception, reactions |
+| 2 | Traffic subscribes to `Dow.Npc.CrossingClaimed`, `Dow.Npc.WalkAlongKerb`, `Dow.Npc.CrowdPulse` | yielding; tags are in the Architect event `contract-request` |
+| 3 | Pedestrian signal groups in `signal_state` | signalised crossings |
+| 4 | Hail/boarding: `Dow.Npc.HailRequest` + Traffic assignment | post-M2 |
+| 5 | Police requests: `Dow.Npc.BackupRequest` / `RoadblockRequest` / `PursuitRequest` | post-M2 |
+| 6 | Shared tables: vehicle class list, creep-speed threshold, priority vs a committed pedestrian stream | tuning |
+| 7 | `IDriverBehaviour` C++ surface | ownership ruled; signature [P] |
 
-```
-BackupVehicleRequest / Cancel
-RoadblockRequest { link, tightness: Filter | Closed } / Cancel
-PursuitRequest { target_handle } / Cancel
-HailAssign { request_id, vehicle_id | rejected }
-Board / Alight { passenger, vehicle_id }
-```
+## 4. Chief Architect — rulings received, remaining asks
 
-### 2.4 Shared tables to agree
+Closed by the 2026-12-04 rulings (see README §8): 1.5 ms scope; invitation to propose `INpcFactory` / `NpcActivity` / `CrowdBudget` in the NPC PR; `Seat` in `dow_core`; `Dow.Npc.<Event>` publish/subscribe; `IDowSaveParticipant`; tile-layer `contract-request`s; `vehicles_approaching`; police as an M2 NPC archetype; `IWorldClock` / `IPlayerState`; CMake / `tests/` / `mocks/` ownership; `dow-road-graph/1.1`; 460 / at most 60 animated.
 
-- Vehicle class list (bus, truck, car, CNG, rickshaw, bike, cart, player).
-- Yield / priority between classes and a committed pedestrian stream.
-- Creep-speed threshold below which weaving is allowed.
-- Strike / near-miss event format and who owns the physical impulse.
+Still needed from the Architect (not new surprises):
 
-### 2.5 Rickshaw ownership (proposal awaiting agreement)
+1. Review of the proposed types in [01](01-npc-architecture.md) §9.2, and of additional public headers (`IDriverBehaviour`, event payload structs) in the NPC PR [P].
+2. The official `dow-road-graph/1.1` schema file (SHA of the promised architecture commit) [Q until readable].
+3. Headers `IWorldClock`, `IPlayerState`, and `Seat` in `libs/dow_core` when he publishes them.
+4. Accept/comment on the drafted event-tag `contract-request` (not filed yet).
+5. Weather owner, if any, beyond M2 time-of-day [Q].
+6. Godot `NavigationServer` versus library-authoritative navigation [Q].
+7. S-0 C3 will measure both 1.5 ms lines; this role will provide the NPC load generator (milestone N-S0).
 
-NPC: puller behaviour, stands, hail intent, off-seat body.  
-Traffic: chassis, mixed-traffic motion, passenger attach, collision.  
-A `RickshawService` shared object binds the two. Do not dual-simulate.
+## 5. Save [A + Architect ruling 4]
 
-## 3. Chief Architect — project interfaces
+[A] Save deltas against the generated world keyed by `DowId`/`tile_id`; each module owns a versioned section; ids derive deterministically from `source_ref` + tile; no engine pointers, absolute paths; positions ENU float64; migrations are pure functions with fixtures.
 
-We cannot scaffold `/Source/NPC` or `/Source/Police` until these exist. Please publish:
+[P] NPC section `npc`, written through **`IDowSaveParticipant`** [Architect ruling 4], stores only: director seed and sim time, scripted NPCs (`set_scripted(true)`) with their pending intents, and (if kept in this section) wanted state. **Ambient pedestrians are not saved**: they are regenerated deterministically from seed + tile + `IWorldClock`. Culled/Statistical people never have ids.
 
-1. **Engine and version**, plus the chosen crowd/ECS substrate (or "custom").
-2. **Module / folder / naming conventions**, API visibility, and where public interfaces live.
-3. **Tick and job model**: how we register systems, phases, and budgets; frame-time and memory budgets for NPCs.
-4. **Clock, weather, and streaming:** who owns time of day, weather, world tile load/unload, and the event bus schema.
-5. **Identity of the player** as a handle other systems can perceive (pose, stance, vehicle).
-6. **Save / persist** policy for agents and for wanted state.
-7. **UI hook** for wanted level (if any).
-8. **Debug draw and logging** conventions.
+## 6. Other branches (status after the rulings)
 
-Until then this design stays at logical modules and contracts.
+- `feature/world-generation`: `road_graph_export.py` already writes **`dow-road-graph/1.1`**. That contract name is now canonical [Architect ruling 10]. Field-level use follows the exporter until the official schema file is in the architecture commit; the `network` module hides field names behind one adapter.
+- `feature/optimization` (PR #4): visible pedestrians <= 50 is a **draft figure**. **[Architect ruling 11]** §7 stands (460 simulated, at most 60 animated); the Architect is telling QA to align after S-0.
+- `feature/vehicles`: proposes CNG auto-rickshaw as the first drivable vehicle (not an Architect decision). `vehicles_approaching` and the driver-behaviour split are the hand-off (rulings 6 and 8).
 
-## 4. What NPC / Police will publish to the rest of the project
+## 7. What NPC publishes (summary)
 
-- Wanted state (level, heat, last-known, confidence).
-- Density / blockage fields for Traffic and for audio beds.
-- Hero-agent interact prompts (when a player-facing activity exists).
-- Detention requests / fail-flow triggers for a gameplay state machine (owner TBD).
-- Metrics: live counts by tier, think-budget overflow, path-fail rate.
+[A] `INpc`, `ICrowdBudget`, stat counters `dow_stat/npc/*`. [P, tags under Architect ruling 3] events `Dow.Npc.SawVehicle`, `Dow.Npc.SawCrash`, `Dow.Npc.SawGunshot`, `Dow.Npc.WitnessReport`, `Dow.Npc.CrossingClaimed`, `Dow.Npc.WalkAlongKerb`, `Dow.Npc.CrowdPulse`, `Dow.Npc.HailRequest`, `Dow.Npc.WantedChanged`, police requests (07 §7); an `IDowSaveParticipant` section; a debug overlay; proposed `INpcFactory` / `IDriverBehaviour`.
 
-## 5. Missing or conflicting (current repo)
+## 8. Answered vs open
 
-As of the read-only survey, the repository had no architecture docs, no World Gen schema, no Traffic API, and no conventions. There is therefore **no in-repo conflict** yet — only absence. If later Architect or World Gen documents contradict this draft (engine choice, nav ownership, wanted tone), this folder should be revised to follow those sources of truth, except where a depiction principle in the police doc would be violated; that would be escalated to GTA-1 rather than silently dropped.
-
+Answered: see README §8 (all 11 rulings).
+Open: weather [Q]; official 1.1 schema file [Q until the architecture SHA is published]; `IDriverBehaviour` and the factory/activity/budget proposals still [P]; horn/strike events [Q]; Godot navigation [Q]; the three drafted issues are not yet filed.
