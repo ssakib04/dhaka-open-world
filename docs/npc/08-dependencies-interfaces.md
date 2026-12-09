@@ -2,6 +2,16 @@
 
 **Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open. Names are used exactly as the Architect spells them. `contract-request` drafts are in [contract-requests-DRAFT.md](contract-requests-DRAFT.md) and have **not been filed**. This role does not edit other owners' paths.
 
+Godot 4.7.x. NPC code lives only on these paths:
+
+| Path | Role |
+|---|---|
+| `libs/dow_npc_logic` | C++20, engine-free simulation (`dow::npc`) |
+| `extensions/npc` | GDExtension (godot-cpp) adapter |
+| `game/modules/npc` | Godot module, GDScript glue, scenes |
+| `game/assets/characters` | Character assets |
+| `docs/npc` | This design set |
+
 ## 1. What the Architect defines for NPC [A] plus rulings
 
 | Item | Definition (source) |
@@ -11,7 +21,7 @@
 | `INpc` | `id()`, `lod()`, `push_intent(const NpcIntent&)`, `state() -> NpcState` (pos, velocity, activity, health01), `set_scripted(bool)` (scripted NPCs excluded from crowd recycling) |
 | `ICrowdBudget` | `set_budget(const CrowdBudget&)`: max per LOD, spawn radius, density multiplier per zone. **Concrete `CrowdBudget` fields are proposed in [01](01-npc-architecture.md) §9.2** [P, invited by Architect ruling 2] |
 | `INpcFactory` | named in INTEGRATION §4 for Mission scripted spawns (`scripted=true`). **Concrete proposal in [01](01-npc-architecture.md) §9.2** [P, invited by ruling 2] |
-| Header | `libs/dow_npc_logic/include/dow/npc.h`; adapters in `extensions/npc`, `game/modules/npc` |
+| Header | `libs/dow_npc_logic/include/dow/npc.h` (C++20, engine-free). GDExtension adapter in `extensions/npc`. GDScript glue in `game/modules/npc`. Assets in `game/assets/characters` |
 | Types | `DowId` (uint64), `Vec3d {double x,y,z}` ENU metres |
 | `Seat` | Shared; Architect defines it in `libs/dow_core` as `Driver`, `FrontPassenger`, `Rear[n]`. **Do not redefine it.** [Architect ruling 2] |
 | `IWorldClock`, `IPlayerState` | Read-only; Gameplay-owned; headers in `libs/dow_core`. Clock is time of day only in M2. [Architect ruling 7] |
@@ -21,8 +31,8 @@
 | Vehicle entry | NPCs enter vehicles only via `IVehicle::request_enter(agent, Seat)` / `exit(agent)` |
 | Driver split | Vehicle and Traffic owns the vehicle and its driver entity; NPC supplies the human behaviour layer through a driver-behaviour interface [Architect ruling 8] |
 | Data | Road graph **`dow-road-graph/1.1`** [Architect ruling 10]; WorldTile (256 m) plus requested tile layers [ruling 5]; `IWorldQuery` |
-| Rendering | Statistical/Lite are SoA owned by `dow_npc_logic`; **one MultiMesh per tile per archetype** |
-| Budgets | Crowd **logic + adapter sync** <= 1.5 ms / 460 (<= 400 S/L, <= 60 A, <= 8 F); separate Proposed "NPC animation + character physics <= 1.5 ms" inside the 8 ms game-thread total; S-0 C3 measures both [Architect rulings 1, 11] |
+| Rendering | Statistical/Lite are struct-of-arrays owned by `libs/dow_npc_logic`; **one `MultiMeshInstance3D` per tile per archetype**, filled by `extensions/npc` [A: ADR-006] |
+| Budgets | Crowd **logic plus adapter sync** ≤ 1.5 ms for **460** pedestrians: at most **400** Lite/Statistical, at most **60** Animated, at most **8** Full [A: ADR-006, INTEGRATION §7]. Separate proposed "NPC animation + character physics ≤ 1.5 ms" inside the 8 ms game-thread total; S-0 C3 measures both [Architect rulings 1, 11] |
 | CMake / tests | Architect owns root `CMakeLists.txt`, `cmake/`, `CMakePresets.json`. This lib owns `libs/dow_npc_logic/CMakeLists.txt`, `mocks/`, `tests/` (CTest). QA owns `/tests/**` [Architect ruling 9] |
 | Process | PRs into `develop`; contract-first; every PR states contract impact, commands run + results, perf impact; Conventional Commits; no claim without evidence |
 
@@ -76,7 +86,7 @@ Still requested [P], not ruled:
 
 ## 4. Chief Architect — rulings received, remaining asks
 
-Closed by the 2026-12-04 rulings (see README §8): 1.5 ms scope; invitation to propose `INpcFactory` / `NpcActivity` / `CrowdBudget` in the NPC PR; `Seat` in `dow_core`; `Dow.Npc.<Event>` publish/subscribe; `IDowSaveParticipant`; tile-layer `contract-request`s; `vehicles_approaching`; police as an M2 NPC archetype; `IWorldClock` / `IPlayerState`; CMake / `tests/` / `mocks/` ownership; `dow-road-graph/1.1`; 460 / at most 60 animated.
+Closed by the 2026-12-04 rulings (see README §7): 1.5 ms scope; invitation to propose `INpcFactory` / `NpcActivity` / `CrowdBudget` in the NPC PR; `Seat` in `dow_core`; `Dow.Npc.<Event>` publish/subscribe; `IDowSaveParticipant`; tile-layer `contract-request`s; `vehicles_approaching`; police as an M2 NPC archetype; `IWorldClock` / `IPlayerState`; CMake / `tests/` / `mocks/` ownership; `dow-road-graph/1.1`; 460 pedestrians, at most 400 Lite/Statistical, at most 60 Animated, at most 8 Full.
 
 Still needed from the Architect (not new surprises):
 
@@ -85,14 +95,14 @@ Still needed from the Architect (not new surprises):
 3. Headers `IWorldClock`, `IPlayerState`, and `Seat` in `libs/dow_core` when he publishes them.
 4. Accept/comment on the drafted event-tag `contract-request` (not filed yet).
 5. Weather owner, if any, beyond M2 time-of-day [Q].
-6. Godot `NavigationServer` versus library-authoritative navigation [Q].
+6. `NavigationServer3D` / `NavigationAgent3D` versus library-authoritative navigation [Q].
 7. S-0 C3 will measure both 1.5 ms lines; this role will provide the NPC load generator (milestone N-S0).
 
 ## 5. Save [A + Architect ruling 4]
 
 [A] Save deltas against the generated world keyed by `DowId`/`tile_id`; each module owns a versioned section; ids derive deterministically from `source_ref` + tile; no engine pointers, absolute paths; positions ENU float64; migrations are pure functions with fixtures.
 
-[P] NPC section `npc`, written through **`IDowSaveParticipant`** [Architect ruling 4], stores only: director seed and sim time, scripted NPCs (`set_scripted(true)`) with their pending intents, and (if kept in this section) wanted state. **Ambient pedestrians are not saved**: they are regenerated deterministically from seed + tile + `IWorldClock`. Culled/Statistical people never have ids.
+[P] NPC section `npc`, written through **`IDowSaveParticipant`** [Architect ruling 4], stores only: director seed and sim time, scripted NPCs (`set_scripted(true)`) with their pending intents, and (if kept in this section) wanted state. **Ambient pedestrians are not saved**: they are regenerated deterministically from seed + tile + `IWorldClock`. People who are not simulated, and Statistical slots, never have ids. Culled is not a tier.
 
 ## 6. Other branches (status after the rulings)
 
@@ -106,5 +116,5 @@ Still needed from the Architect (not new surprises):
 
 ## 8. Answered vs open
 
-Answered: see README §8 (all 11 rulings).
+Answered: see README §7 (the rulings).
 Open: weather [Q]; official 1.1 schema file [Q until the architecture SHA is published]; `IDriverBehaviour` and the factory/activity/budget proposals still [P]; horn/strike events [Q]; Godot navigation [Q]; the three drafted issues are not yet filed.

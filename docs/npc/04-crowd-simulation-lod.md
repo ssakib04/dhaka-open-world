@@ -6,21 +6,22 @@
 
 The street should read as crowded where it is crowded, with the Architect's fixed ceilings: **<= 1.5 ms of engine-free crowd logic plus adapter sync for 460 pedestrians = <= 400 Statistical/Lite + <= 60 Animated + <= 8 Full** [A: INTEGRATION §7; Architect rulings 1 and 11]. Heat-soaked, on the M2 Air at 30 fps / 1280x720. Engine animation, character physics and rendering are **outside** this 1.5 ms. Windows is covered by scaling those numbers, not by measurement [A: ADR-010].
 
-## 2. v1 tiers mapped to ADR-006 tiers
+## 2. ADR-006 tiers
 
-| v1 tier | Architect tier [A: ADR-006, `NpcLod`] | Cap [A] | Meaning in v0.2 |
-|---|---|---|---|
-| L0 Hero | **Full** | <= 8 | Full behaviour, perception, interaction, physics body, full animation |
-| L1 Simulated | **Animated** | <= 60 | Skinned character, simple navigation, avoidance, crossing, thin utility |
-| L2 Proxy | **Lite** | shares <= 400 with Statistical | SoA row walking a network edge, one MultiMesh, no physics |
-| L3 Flow | **Statistical** | shares <= 400 with Lite | No entity; counted per sidewalk segment; slot positions are a pure function of time/seed; MultiMesh billboards/low-poly |
-| L4 Culled | **not a tier** | n/a | See §3 |
+`NpcLod` has exactly four values: **Full**, **Animated**, **Lite**, **Statistical** [A: ADR-006, INTEGRATION §3.4]. Culled is not a tier. There is no fifth value.
 
-`NpcLod` has exactly four values and this role does **not** ask for a fifth [A: INTEGRATION §3.4]. v1's flow fields are replaced by per-segment counts (Statistical); v1's "Proxy follows a canned stream" is Lite.
+| Tier | Cap [A: INTEGRATION §7] | ADR-006 |
+|---|---|---|
+| **Full** | at most 8 | Full physics and behaviour near the player |
+| **Animated** | at most 60 | Skinned, simple navigation |
+| **Lite** | at most 400 combined with Statistical | Data-oriented struct-of-arrays in C++, one MultiMesh, no physics |
+| **Statistical** | at most 400 combined with Lite | No entity; counted per lane or sidewalk segment; MultiMesh billboards or low-poly instances |
 
-## 3. What "Culled" means now [P]
+The total is **460 pedestrians**. Crowd **logic plus adapter sync** is **≤ 1.5 ms**.
 
-Culled is **the absence of simulation**, not a state an entity is in. A zone/segment that is outside the loaded ring, behind the player and out of the camera, or over budget keeps only a **count debt** (target minus live) in the director's per-zone record. When the area wakes or the player turns, the director spawns toward the target mix at **cull-safe points** (behind the camera, in doorways or alley mouths, at tile edges), never in the fovea. No `NpcLod::Culled` value, no per-person data, no `DowId` is kept for culled people. Ambient peds are therefore never saved [P] (see 08 §5).
+## 3. People who are not simulated [P]
+
+Anyone outside those four tiers is not simulated. A zone or segment that is outside the loaded ring, behind the player and out of the camera, or over budget keeps only a **count debt** (target minus live) in the director's per-zone record. When the area wakes or the player turns, the director spawns toward the target mix at points that are not in the fovea (behind the camera, in doorways or alley mouths, at tile edges). No extra `NpcLod` value, no per-person data, and no `DowId` is kept for people who are not simulated. Ambient pedestrians are therefore not saved [P] (see 08 §5).
 
 ## 4. Tier rules [P]
 
@@ -58,7 +59,7 @@ The 1.5 ms is **engine-free logic plus adapter sync only**. It **excludes** engi
 
 A **separate Proposed line, "NPC animation + character physics <= 1.5 ms"**, is counted inside the shared **8 ms game-thread total**. S-0 criterion C3 measures **both** lines.
 
-Quick arithmetic for the reader (all Proposed): crowd logic 1.5 + NPC anim/physics 1.5 + Traffic logic 1.0 + tile streaming <= 3.0 amortised = 7.0 of the 8.0 ms, leaving about 1.0 ms for gameplay and other systems, plus the frame-level >= 5 ms unallocated GPU/CPU safety margin [A: §7]. Godot `NavigationServer` calls, if used at all, are not charged to the crowd-logic 1.5 ms; they would fall under anim/physics or the remaining game-thread budget [P, not ruled].
+Quick arithmetic for the reader (all Proposed): crowd logic 1.5 + NPC anim/physics 1.5 + Traffic logic 1.0 + tile streaming <= 3.0 amortised = 7.0 of the 8.0 ms, leaving about 1.0 ms for gameplay and other systems, plus the frame-level >= 5 ms unallocated GPU/CPU safety margin [A: §7]. `NavigationServer3D` calls, if used at all, are not charged to the crowd-logic 1.5 ms; they would fall under animation/physics or the remaining game-thread budget [P, not ruled].
 
 ### 5.4 Memory, draw calls and triangles (proposal against [A] limits)
 - Process memory <= 3 GB [A]; NPC sim data target <= 16 MB (460 agents plus tables; actual use is far smaller) [P].
@@ -75,7 +76,7 @@ Inputs: zone target density by `IWorldClock` (time of day in M2) [Architect ruli
 
 ## 7. Presentation hooks
 
-Per instance: ENU position (converted by `DowCoord` in the adapter only), heading, gait/animation tag, archetype/palette seed, tier. Statistical and Lite write directly into a MultiMesh buffer; Animated/Full drive pooled nodes. Voice/bark budget belongs to Audio via events [A].
+Per instance: ENU position (converted by `DowCoord` in `extensions/npc` only), heading, gait/animation tag, archetype/palette seed, tier. Statistical and Lite write `MultiMeshInstance3D` buffers; Animated and Full drive pooled nodes in `game/modules/npc`. Voice and bark budget belongs to Audio via events [A].
 
 ## 8. Debug and counters
 
