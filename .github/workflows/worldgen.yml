@@ -1,0 +1,70 @@
+name: worldgen
+
+concurrency:
+  group: worldgen-mirpur10
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/worldgen/**
+      - .github/workflows/worldgen.yml
+  pull_request:
+    paths:
+      - tools/worldgen/**
+      - .github/workflows/worldgen.yml
+
+jobs:
+  mirpur10:
+    name: Mirpur 10 core pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/worldgen/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r tools/worldgen/requirements.txt
+
+      - name: Restore or save the Overpass response cache
+        uses: actions/cache@v4
+        with:
+          path: out/cache
+          key: overpass-mirpur10-${{ hashFiles('tools/worldgen/fetch.py') }}
+
+      - name: Fetch the extended Overpass extract
+        run: |
+          python tools/worldgen/fetch.py --extended || {
+            echo "::error::Every Overpass mirror failed for the extended Mirpur 10 query. fetch.py already retried each mirror; see the FAIL lines above and out/cache/fetch_log_v2.json."
+            exit 1
+          }
+
+      - name: Build tiles
+        run: python tools/worldgen/dow_pipeline.py
+
+      - name: Verify tile outputs
+        run: python tools/worldgen/verify_outputs.py
+
+      - name: Export the road graph
+        run: python tools/worldgen/road_graph_export.py
+
+      - name: Verify the road graph
+        run: python tools/worldgen/verify_road_graph.py
+
+      - name: Upload Mirpur 10 tiles and road graph
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldgen-mirpur10
+          path: |
+            out/tiles_256/
+            out/road_graph/
+          retention-days: 14
+          if-no-files-found: error

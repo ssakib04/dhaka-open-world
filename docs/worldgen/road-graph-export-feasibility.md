@@ -2,11 +2,12 @@
 
 Author: World Generation Engineer. Date: 2026-12-04 (Asia/Dhaka).
 **Update 2026-12-04 (later): sections 1-8 are the original feasibility analysis, measured on the v1 Overpass cache. Section 9 is the AGREED CONTRACT (v1, then v1.1) and its implemented result (`tools/worldgen/road_graph_export.py`); where 1-8 and 9 differ, section 9 wins. Schema is `dow-road-graph/1.1` (`schema_version: "1.1"`).**
-**Repo location: this document lives at `docs/architecture/road-graph-export-feasibility.md`, next to [`docs/architecture/worldgen-architecture.md`](worldgen-architecture.md); the overlay format notes live at `tools/worldgen/overlays/README.md`.**
+**Update 2026-12-04 (Architect answers): `dow-road-graph/1.1` is the official contract; the Architect's INTEGRATION_GUIDELINES v0 RoadGraph sketch is superseded. The 48 m halo is a data property of chunks (edges never clipped). The streamer ring (1 tile dense + 2 low-detail) is a load policy, not a replacement for the halo. Traffic is left-hand. Engine is Godot 4 (ADR-001), 4.7.x approved pending S-0. A tiny real fixture cut from `out/` is at `data/fixtures/worldgen/`.**
+**Repo location: `docs/worldgen/road-graph-export-feasibility.md` (Architect-assigned path, 2026-12-04). The architecture doc is `docs/worldgen/worldgen-architecture.md`. Overlay format notes live at `tools/worldgen/overlays/README.md`.**
 
 Status: feasibility note against the Vehicle & Traffic Engineer’s strawman in PR #5 (`docs/vehicles/06-interface-needs-and-open-questions.md`, plus siblings `04` and `02`), plus the agreed v1 / v1.1 contract in section 9. Not an accepted ADR. No comment was left on the PR.
 
-Scope measured: the Mirpur 10 core prototype box S,W,N,E = `23.806, 90.366, 23.812, 90.374` (0.538 km²), from the cached Overpass dump `out/cache/raw_overpass.json` (OSM base timestamp `2026-12-03T19:27:51Z`). Script: `analysis/road_graph_tag_coverage.py` → `analysis/road_graph_tag_coverage.json`. Prototype pipeline and prior run: `tools/worldgen/dow_pipeline.py`, [`docs/architecture/worldgen-architecture.md`](worldgen-architecture.md), `out/stats.json`.
+Scope measured: the Mirpur 10 core prototype box S,W,N,E = `23.806, 90.366, 23.812, 90.374` (0.538 km²), from the cached Overpass dump `out/cache/raw_overpass.json` (OSM base timestamp `2026-12-03T19:27:51Z`). Script: `analysis/road_graph_tag_coverage.py` → `analysis/road_graph_tag_coverage.json`. Prototype pipeline and prior run: `tools/worldgen/dow_pipeline.py`, `docs/worldgen/worldgen-architecture.md`, `out/stats.json`.
 
 Numbers below were computed from that cache or read from the existing prototype `out/stats.json`. Anything not in the cache is called out as **not measured**, not as a city-wide zero.
 
@@ -190,7 +191,7 @@ Keep 06 §B4 as the starting shape. Proposed deviations and additions:
 - DEM Z and slope accuracy.
 - Dual-pairing thresholds and the Avenue 5 / “Orginal 10” corridor (short, 8–11 m sep — may be a real divided street or a tight pair of named ways).
 - Bus-stop snap quality (especially Folpotti Road).
-- Runtime performance, streaming in an engine, and the B3 APIs (no engine in the repo; ADR-0002 still has no engine).
+- Runtime performance, streaming in an engine, and the B3 APIs (Godot 4.7.x is approved pending S-0 — ADR-001 at architecture commit `57b2845`; no Godot importer has been run).
 - Legal driving-side citation; LHT is used here as a working assumption plus a geometry consistency check.
 - Licence status of the Copernicus DEM (already flagged in the architecture doc). OSM itself is ODbL; derived graph tiles are a derived database.
 

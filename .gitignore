@@ -2,3 +2,5 @@
 out/
 .venv/
 __pycache__/
+# Baked tiles are generated. Committed fixtures live under data/fixtures/.
+data/tiles/
