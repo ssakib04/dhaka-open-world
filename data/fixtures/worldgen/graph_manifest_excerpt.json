@@ -1,0 +1,33 @@
+{
+  "note": "Excerpt of fields from out/road_graph/graph_manifest.json for the fixture chunk only. Not a full 17-chunk manifest.",
+  "schema": "dow-road-graph/1.1",
+  "schema_version": "1.1",
+  "drivingSide": "left",
+  "crs": "EPSG:32646",
+  "origin_xy": [
+    232043,
+    2635564
+  ],
+  "origin_lonlat": [
+    90.37,
+    23.809
+  ],
+  "axes": "x=east,y=north,z=up, metres (local = projected - origin)",
+  "chunk_size_m": 256.0,
+  "chunk_indexing": "ix=floor(x/size), iy=floor(y/size); id=f'{ix:+d}_{iy:+d}'; chunk owns edges by midpoint, nodes by position",
+  "halo_m": 48.0,
+  "halo_rule": "chunk file contains every directed edge intersecting the chunk box buffered by halo_m (whole edges, never clipped, same id in every chunk), plus every junction whose polygon intersects that box (with all incident edges), plus those nodes' neighbours referenced by from/to",
+  "attribution": "Contains data from OpenStreetMap contributors, ODbL 1.0",
+  "fixture_chunk": {
+    "id": "+0_-2",
+    "file": "chunk_+0_-2.json",
+    "bytes": 135082,
+    "owned_edges": 20,
+    "halo_edges": 90,
+    "nodes": 57,
+    "owned_nodes": 13,
+    "pois": 5,
+    "restrictions": 0,
+    "obstacles": 0
+  }
+}

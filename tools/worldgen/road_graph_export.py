@@ -1,6 +1,6 @@
 """
 Road-graph export v1 for the Vehicle/Traffic consumer (engine-neutral JSON chunks).
-Contract: docs/architecture/road-graph-export-feasibility.md section 'Agreed v1 contract'.
+Contract: docs/worldgen/road-graph-export-feasibility.md section 'Agreed v1 contract' (dow-road-graph/1.1).
 Run:  python tools/worldgen/road_graph_export.py [--chunk 256] [--halo 48] [--osm out/cache/raw_overpass_v2.json] [--out-dir out/road_graph]
 Reads the extended Overpass cache (restrictions, give_way, traffic_calming, extra POIs), reuses dow_pipeline's
 clean/projection/graph stages, and writes out/road_graph/{graph_manifest.json, chunk_<ix>_<iy>.json, overlay_obstacles.json}.
