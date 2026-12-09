@@ -47,6 +47,7 @@
     "full_physics_vehicles_max": 4,
     "crowd_logic_ms_max": 1.5,
     "pedestrians_max": 460,
+    "pedestrians_note": "460 simulated pedestrians, at most 60 animated. Section 7 split: at most 400 statistical/lite, at most 60 animated, at most 8 full. Proposed until S-0.",
     "statistical_or_lite_max": 400,
     "animated_max": 60,
     "full_npc_max": 8,

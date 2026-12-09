@@ -13,4 +13,4 @@ Owner command (15 minute window, writes JSON, does not by itself pass S-0):
 tools/qa/perf_run/run_s0_macos.sh
 ```
 
-Criterion status is in `docs/qa/S0-SPIKE-PLAN.md`. Every row is **not run**.
+Criterion status is in `docs/qa/s0-spike-plan.md`. Every row is **not run**.

@@ -92,6 +92,9 @@ func _finish() -> void:
 		"statistical_pedestrians": _world.statistical_pedestrians if _world != null and "statistical_pedestrians" in _world else null,
 		"animated_pedestrians": _world.animated_pedestrians if _world != null and "animated_pedestrians" in _world else null,
 		"simulated_vehicles": _world.simulated_vehicles if _world != null and "simulated_vehicles" in _world else null,
+		"physics_hz": int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")),
+		"max_physics_steps_per_frame": int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame")),
+		"ai_hz": int(ProjectSettings.get_setting("s0/ai_logic_hz")),
 	}
 	print("PERF_JSON_BEGIN")
 	print(JSON.stringify(payload))

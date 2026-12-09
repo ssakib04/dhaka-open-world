@@ -81,7 +81,7 @@ Use precise language:
 
 ## 6. Reviewing others
 
-When another agent claims a test, commit, or push, follow `DELIVERABLE-REVIEW-CHECKLIST.md`. If their docs over-claim, record the claim, the evidence you checked, and the gap. Do not repeat their claim as fact in a report to GTA-1.
+When another agent claims a test, commit, or push, follow `deliverable-review-checklist.md`. If their docs over-claim, record the claim, the evidence you checked, and the gap. Do not repeat their claim as fact in a report to GTA-1.
 
 ## 7. Scope reminder
 

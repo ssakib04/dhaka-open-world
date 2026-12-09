@@ -8,7 +8,7 @@
 | Grounding | Remote `813d15250997c8f55db18d0b7511e7185335bb8c` on 2026-12-04, Asia/Dhaka (UTC+6) |
 | Status | On `feature/optimization` for review. Not a project decision until the pull request merges (`ADR-0001`). |
 
-Use this checklist whenever an agent (including this role) reports that work is done, tested, committed, or pushed. Complete the evidence column. Tick only what you personally verified in this review. Honesty rules are in `HONESTY-RULES.md`. Path ownership and branch names are in `AGENT_RESPONSIBILITIES.md` and `INTEGRATION_GUIDELINES.md`.
+Use this checklist whenever an agent (including this role) reports that work is done, tested, committed, or pushed. Complete the evidence column. Tick only what you personally verified in this review. Honesty rules are in `honesty-rules.md`. Path ownership and branch names are in `AGENT_RESPONSIBILITIES.md` and `INTEGRATION_GUIDELINES.md`.
 
 ## 1. Identity of the deliverable
 

@@ -1,0 +1,7 @@
+Noto Sans Bengali variable font, SIL Open Font License 1.1.
+
+Upstream file: ofl/notosansbengali/NotoSansBengali[wdth,wght].ttf
+Upstream repo: https://github.com/google/fonts
+SHA-256: dcd42978094e584a849c84a51450eeac40c8826057d566ea6d4b9627a403a05a
+Bytes are unmodified. The filename here is NotoSansBengali-VF.ttf so the Godot path has no brackets.
+The license text is OFL.txt beside this file. Do not remove it.

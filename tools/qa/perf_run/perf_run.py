@@ -220,6 +220,9 @@ def _null_metrics(budget: dict[str, Any]) -> dict[str, Any]:
         "animated_pedestrians": None,
         "simulated_vehicles": None,
         "lighting": None,
+        "physics_hz": None,
+        "max_physics_steps_per_frame": None,
+        "ai_hz": None,
     }
 
 
@@ -324,6 +327,9 @@ def result_from_capture(
         if payload.get("internal_width") and payload.get("internal_height"):
             metrics["internal_width"] = int(payload["internal_width"])
             metrics["internal_height"] = int(payload["internal_height"])
+        for key in ("physics_hz", "max_physics_steps_per_frame", "ai_hz"):
+            if payload.get(key) is not None:
+                metrics[key] = int(payload[key])
 
     adapter = str(payload.get("gpu_adapter") or "").strip()
     if adapter and host.get("gpu_model") in {None, "", "unknown"}:

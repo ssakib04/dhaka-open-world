@@ -34,7 +34,7 @@ python3 tools/qa/perf_run/perf_run.py --spike --godot "$GODOT" --seconds 5 --out
 
 That file stays synthetic because five seconds is not the heat-soak.
 
-Windows testers use the same Python entry point and attach the JSON with the issue form `.github/ISSUE_TEMPLATE/windows-tester-report.yml`. Three independent non-synthetic results are required before any claim of Windows support. See `docs/qa/WINDOWS-TESTERS.md`.
+Windows testers use the same Python entry point and attach the JSON with the issue form `.github/ISSUE_TEMPLATE/windows-tester-report.yml`. Three independent non-synthetic results are required before any claim of Windows support. See `docs/qa/windows-testers.md`.
 
 ## Schema
 

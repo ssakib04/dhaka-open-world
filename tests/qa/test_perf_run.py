@@ -35,6 +35,13 @@ def test_budget_is_proposed_section_7() -> None:
     assert budget["ci"]["windows_runner_spec"] == "unverified until first T5 run"
     assert budget["ci"]["windows_independent_results_before_support_claim"] == 3
     assert budget["engine"]["ci_pin"] == "4.7.2-stable"
+    density = budget["density_proposed"]
+    assert density["pedestrians_max"] == 460
+    assert density["animated_max"] == 60
+    assert density["statistical_or_lite_max"] == 400
+    assert density["simulated_vehicles_max"] == 60
+    assert "at most 60 animated" in density["pedestrians_note"]
+    assert "visible pedestrians" not in json.dumps(budget).lower()
 
 
 def test_stub_result_validates_and_is_synthetic() -> None:
@@ -268,7 +275,7 @@ def test_scene_manifest_meets_s0_counts() -> None:
 
 def test_tile_fixture_matches_worldtile_shape() -> None:
     tile = json.loads(
-        (ROOT / "tests" / "spikes" / "s0" / "data" / "tile_t_0_0.json").read_text(encoding="utf-8")
+        (ROOT / "tests" / "spikes" / "s0" / "data" / "tile_+0_+0.json").read_text(encoding="utf-8")
     )
     for key in (
         "schema_version",
@@ -284,9 +291,23 @@ def test_tile_fixture_matches_worldtile_shape() -> None:
         "pois",
     ):
         assert key in tile
+    assert tile["tile_id"] == "+0_+0"
     assert tile["bounds"][2] - tile["bounds"][0] == 256
     assert tile["bounds"][3] - tile["bounds"][1] == 256
     assert tile["roads"]["edge_ids"] == []
+
+
+def test_bundled_bangla_font_is_ofl() -> None:
+    import hashlib
+
+    font = ROOT / "tests" / "spikes" / "s0" / "fonts" / "NotoSansBengali-VF.ttf"
+    license_text = (ROOT / "tests" / "spikes" / "s0" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    assert "SIL OPEN FONT LICENSE" in license_text
+    digest = hashlib.sha256(font.read_bytes()).hexdigest()
+    assert digest == "dcd42978094e584a849c84a51450eeac40c8826057d566ea6d4b9627a403a05a"
+    smoke = (ROOT / "tests" / "spikes" / "s0" / "scripts" / "smoke.gd").read_text(encoding="utf-8")
+    assert "ঢাকা" in smoke
+    assert "C7_FONT_OK" in smoke
 
 
 def test_parse_rejects_missing_markers() -> None:

@@ -19,10 +19,10 @@ A read-only survey of [github.com/ssakib04/dhaka-open-world](https://github.com/
 - The tree is documents plus placeholder directories. `ADR-0002` (Accepted, 2026-12-03) states that no game engine is selected and that engine project files stay out until a later ADR accepts an engine. GitHub `language` was `null` on the earlier repo metadata check.
 - `docs/qa/README.md` and `tests/README.md` exist as placeholders. The QA placeholder says “No plans have been written yet.” The tests placeholder says there is no harness yet. Those statements were still true **on the remote** at the last `ls-remote` / `git show` check of `813d152`. This landing adds the plans and replaces that QA placeholder sentence with an index. `tests/README.md` is unchanged.
 - A landing re-check (`git fetch origin`, then `git ls-remote --heads origin`, 2026-12-04 Asia/Dhaka) found the heads above still at `813d152`, except `feature/gameplay` at `a5ae059068bf58a0a124d7d500ea869e89cda315` (“Add Milestone 2 gameplay design docs.”). That commit is not on `develop` or `feature/optimization`. This plan was checked against the bootstrap documents at `813d152`, not against that unmerged branch.
-- No GitHub Actions workflows were present when `list_workflows` was queried earlier on 2026-12-04 (before bootstrap). Workflows were not re-listed after bootstrap; the bootstrap tree contains no `.github/` path. Later commits on this branch add `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5`. A workflow file is not a green run. See `CI-TIERS.md`.
+- No GitHub Actions workflows were present when `list_workflows` was queried earlier on 2026-12-04 (before bootstrap). Workflows were not re-listed after bootstrap; the bootstrap tree contains no `.github/` path. Later commits on this branch add `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5`. A workflow file is not a green run. See `ci-tiers.md`.
 - `ARCHITECTURE.md` says performance budgets should be defined only after a playable prototype can be measured. `INTEGRATION_GUIDELINES.md` requires reviewed pull requests after bootstrap, forbids later direct pushes to `main`, and says tests must pass before merge once a harness exists.
 
-This document is a **plan**. It is not evidence that any test layer, CI job, or performance run exists. Claims about tests, commits, or pushes must follow `HONESTY-RULES.md`. Per `ADR-0001`, these plans are not project decisions until the pull request that contains them is merged.
+This document is a **plan**. It is not evidence that any test layer, CI job, or performance run exists. Claims about tests, commits, or pushes must follow `honesty-rules.md`. Per `ADR-0001`, these plans are not project decisions until the pull request that contains them is merged.
 
 ## 1. Purpose and scope
 
@@ -45,7 +45,7 @@ Layers are listed from the base (fast, numerous, cheap) to the tip (slow, few, e
 
 ```
         ┌─────────────────────┐
-        │  Performance tests  │  few, hardware-sensitive, budgets in PERFORMANCE-BUDGET.md
+        │  Performance tests  │  few, hardware-sensitive, budgets in performance-budget.md
         ├─────────────────────┤
         │ Automated playthrough│  boot, critical path, chunk stream, save, quit
         │        / smoke      │
@@ -77,7 +77,7 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 - **What:** Automated checks on content and generated data: chunk completeness, collision and navmesh presence, asset import rules, naming and schema, missing references, coordinate validity, asset size ceilings, and “catalogue row exists in `ASSET_SOURCES_AND_LICENSES.md` before geometry lands in `data/catalogue/`” (`ADR-0004`).
 - **Why this layer is first-class:** In an open world, world data will likely outgrow code. Broken, unlicensed, or oversized data will fail play, legal review, or performance long before unit tests would catch it. Validators can start as soon as a data format exists, even before a playable build.
 - **Pass criteria (planned):** Validators exit 0. Failures name the asset and the rule. Silent skips are a fail.
-- **Current state:** `data/catalogue/` and `tools/worldgen/` contain only placeholder READMEs at `813d152`. Local workspace files under other agents’ folders are not repository deliverables until a verified commit contains them (see `DELIVERABLE-REVIEW-CHECKLIST.md`).
+- **Current state:** `data/catalogue/` and `tools/worldgen/` contain only placeholder READMEs at `813d152`. Local workspace files under other agents’ folders are not repository deliverables until a verified commit contains them (see `deliverable-review-checklist.md`).
 
 ### 2.3 Integration
 
@@ -88,7 +88,7 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 ### 2.4 Automated playthrough / smoke
 
 - **What:** Headless or lab boots of a real (or reduced) build. For Milestone 2, the intended critical path is: start the game, appear in the opening district, walk the third-person player, enter and drive the one vehicle on real roads through the four connected areas, quit cleanly. Later milestones add streaming stress, traffic, missions, save/load, and a short scripted playthrough.
-- **When it applies:** After a packable build exists and can run without a human at the desk (true headless, offscreen, or a dedicated agent machine if the engine requires a display). A smoke runner is not the performance reference machine in `PERFORMANCE-BUDGET.md`.
+- **When it applies:** After a packable build exists and can run without a human at the desk (true headless, offscreen, or a dedicated agent machine if the engine requires a display). A smoke runner is not the performance reference machine in `performance-budget.md`.
 - **Pass criteria (planned):** Boot-to-interactive within the agreed timeout; the smoke script completes; the process exits 0; no fatal or denylisted error logs; a crash is a fail. Formal M2 acceptance checks are still TODO in the backlog; this smoke description is a QA plan, not those missing checks.
 
 ### 2.5 Performance
@@ -96,7 +96,7 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 - **What:** Repeatable runs against `config/perf/budgets.json` (30 fps at 1280×720, 15 minute heat-soak, one 3 GiB unified-memory cap, Godot Forward+ on the spike). The reference machine is the owner's MacBook Air M2 with 8 GB unified RAM. Metal is the Mac graphics API. Windows is not measured here.
 - **When it applies:** After a measurable playable prototype exists, and for S-0 only as the spike scene. `ARCHITECTURE.md` on `develop` still says to define budgets only after a prototype can be measured. The JSON stays proposed until S-0 ratifies it.
 - **Pass criteria (planned):** Metrics come from `tools/qa/perf_run` on that Mac, over the heat-soak, on a named commit, and are compared only after the budget is accepted. A free CI runner is not that machine. Headless and stub JSON is synthetic.
-- **Honesty:** No measurement has been taken. Nothing here is an M2 or Windows performance claim. Profiling stays free (Godot monitors, Xcode Instruments, Metal HUD, `powermetrics`). See `HONESTY-RULES.md` and `S0-SPIKE-PLAN.md`.
+- **Honesty:** No measurement has been taken. Nothing here is an M2 or Windows performance claim. Profiling stays free (Godot monitors, Xcode Instruments, Metal HUD, `powermetrics`). See `honesty-rules.md` and `s0-spike-plan.md`.
 
 ### 2.6 Outside the automated pyramid (still required for release confidence)
 
@@ -106,7 +106,7 @@ Milestone fit (from `PROJECT_ROADMAP.md` / `DEVELOPMENT_BACKLOG.md`, which still
 
 ## 3. CI approach (headless builds)
 
-Workflows `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5` are described in `CI-TIERS.md`. They use free GitHub-hosted runners and a checksum-pinned Godot 4.7.2 editor. They are not evidence of a green check until a run for the commit is read. `game/project.godot` is skipped with a printed message while Gameplay has not added it. The S-0 spike is the project those Godot jobs run.
+Workflows `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5` are described in `ci-tiers.md`. They use free GitHub-hosted runners and a checksum-pinned Godot 4.7.2 editor. They are not evidence of a green check until a run for the commit is read. `game/project.godot` is skipped with a printed message while Gameplay has not added it. The S-0 spike is the project those Godot jobs run.
 
 ### 3.1 Principles
 
@@ -125,7 +125,7 @@ Workflows `qa-t0`, `qa-t1`, `qa-t2`, and `qa-t5` are described in `CI-TIERS.md`.
 3. **Data-pipeline validation** — on changed data, plus a periodic full-world pass; include licence-register presence where catalogue files are added.
 4. **Headless (or documented-lab) build** — produce an artifact from the PR commit.
 5. **Integration and smoke** — boot that artifact; run the smoke script appropriate to the milestone.
-6. **Perf smoke** — not a CI tier. The heat-soaked Mac run is T3, local only. Hosted runners do not compare against `PERFORMANCE-BUDGET.md`. Proposed numbers are not gates.
+6. **Perf smoke** — not a CI tier. The heat-soaked Mac run is T3, local only. Hosted runners do not compare against `performance-budget.md`. Proposed numbers are not gates.
 
 ### 3.3 Branching (repo policy plus GTA-1 direction)
 
@@ -151,7 +151,7 @@ A change is done only when all of the following are true, or explicitly waived w
 
 ## 5. Per-PR merge gate checklist
 
-Tick only what was verified. Point at evidence for each item. See `DELIVERABLE-REVIEW-CHECKLIST.md` and `HONESTY-RULES.md`. This checklist is meant to sit on top of `INTEGRATION_GUIDELINES.md`, not replace it.
+Tick only what was verified. Point at evidence for each item. See `deliverable-review-checklist.md` and `honesty-rules.md`. This checklist is meant to sit on top of `INTEGRATION_GUIDELINES.md`, not replace it.
 
 **Identity and scope**
 
@@ -166,7 +166,7 @@ Tick only what was verified. Point at evidence for each item. See `DELIVERABLE-R
 - [ ] Once a harness exists: unit tests ran on this SHA (or a recorded rebase of it); a log is attached or a CI check is green **for that SHA**.
 - [ ] Data-pipeline validators ran if data or schemas changed; new catalogue files have a register row.
 - [ ] Integration and/or smoke ran if the change can affect boot, streaming, the player, vehicles, NPCs, save/load, or input (and those systems exist in the milestone under test).
-- [ ] Bugs introduced by this change are filed with `BUG-REPORT-TEMPLATE.md`, or the change is blocked.
+- [ ] Bugs introduced by this change are filed with `bug-report-template.md`, or the change is blocked.
 
 **Performance** (only after budgets are ratified and a harness exists)
 
@@ -198,9 +198,9 @@ Naming should describe behaviour (`ChunkStreamer_UnloadsBehindCamera`), not `tes
 Revise this document when any of the following happen:
 
 - ADR-001 leaves the pending state (S-0 passes or the engine choice is reopened)
-- A recorded GitHub Actions run changes what `CI-TIERS.md` can say about a green check
+- A recorded GitHub Actions run changes what `ci-tiers.md` can say about a green check
 - Formal Milestone 2 acceptance checks are written in the backlog or architecture docs
 - The first real smoke or performance run is captured, including a sustained window on the owner’s MacBook Air M2
 - The MacBook Air M2 configuration (panel size, unified memory, GPU core count) is read from the machine
 - GTA-1 or `INTEGRATION_GUIDELINES.md` changes branch or gate policy
-- Accepted budgets replace proposed ones in `PERFORMANCE-BUDGET.md`
+- Accepted budgets replace proposed ones in `performance-budget.md`

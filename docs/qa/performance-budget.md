@@ -26,7 +26,7 @@ A number becomes accepted only when a playable run on the owner's Mac records it
 | Memory | 8 GB unified, owner-stated. CPU and GPU share it. No separate VRAM budget | A measured process footprint |
 | Cooling | Passive. The proposed gate is a 15 minute heat-soak, not a one minute burst | How far clocks move. That has not been measured |
 | Graphics | On this Mac the frame is Metal. The spike sets Godot Forward+. Mobile is still allowed by ADR-001 | Which driver a real run actually started |
-| Windows | The demo is supposed to ship on Mac and Windows | Any Windows frame time. There is no second PC. See `WINDOWS-TESTERS.md` |
+| Windows | The demo is supposed to ship on Mac and Windows | Any Windows frame time. There is no second PC. See `windows-testers.md` |
 
 Free GitHub-hosted runners are not this laptop. There is no GPU CI. A runner log is not an M2 result.
 
@@ -50,7 +50,7 @@ Windows `windows-latest` CPU, RAM, and image are **unverified until first T5 run
 | Draw calls | ≤ 1,500 in a dense view |
 | Triangles | ≤ 2 million with LOD |
 
-Density rows in the JSON (60 simulated vehicles, 400 statistical or lite pedestrians, 60 animated, 8 full) are the same proposed section 7 table. They are a named load, not a count the Mac has rendered.
+Density in the JSON follows section 7: **460 simulated pedestrians, at most 60 animated** (at most 400 statistical/lite, at most 60 animated, at most 8 full), and 60 simulated vehicles (at most 12 full mesh, at most 4 full physics). That is a named load, not a count the Mac has rendered. There is no separate cap of 50 visible pedestrians.
 
 ## 3. How a run is recorded
 

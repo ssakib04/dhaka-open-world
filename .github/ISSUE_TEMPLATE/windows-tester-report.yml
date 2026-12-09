@@ -10,7 +10,7 @@ body:
 
         A result counts toward the Windows support gate only when `synthetic` is false and `heat_soaked` is true.
         Three independent results on different machines are required before anyone may claim Windows support.
-        See `docs/qa/WINDOWS-TESTERS.md`.
+        See `docs/qa/windows-testers.md`.
   - type: input
     id: os
     attributes:

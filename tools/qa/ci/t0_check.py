@@ -10,11 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 REQUIRED = [
-    "docs/qa/QA-STRATEGY.md",
-    "docs/qa/PERFORMANCE-BUDGET.md",
-    "docs/qa/CI-TIERS.md",
-    "docs/qa/S0-SPIKE-PLAN.md",
-    "docs/qa/WINDOWS-TESTERS.md",
+    "docs/qa/qa-strategy.md",
+    "docs/qa/performance-budget.md",
+    "docs/qa/ci-tiers.md",
+    "docs/qa/s0-spike-plan.md",
+    "docs/qa/s0-mac-run-steps.md",
+    "docs/qa/test-layout.md",
+    "docs/qa/windows-testers.md",
     "config/perf/budgets.json",
     "tools/qa/perf_run/schema/perf_result.schema.json",
     "tools/qa/perf_run/perf_run.py",

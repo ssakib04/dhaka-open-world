@@ -20,3 +20,12 @@ window/vsync/vsync_mode=0
 
 renderer/rendering_method="forward_plus"
 textures/vram_compression/import_etc2_astc=true
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=4
+
+[s0]
+
+ai_logic_hz=20

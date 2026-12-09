@@ -56,7 +56,7 @@ def import_project(godot: Path, project: Path) -> None:
     log(f"import passed for {project}")
 
 
-def smoke(godot: Path, project: Path) -> None:
+def smoke(godot: Path, project: Path, require_c7: bool) -> None:
     scene = project / "scenes" / "smoke.tscn"
     if not scene.is_file():
         raise SystemExit(f"missing smoke scene {scene}")
@@ -73,9 +73,14 @@ def smoke(godot: Path, project: Path) -> None:
         ]
     )
     combined = completed.stdout + completed.stderr
-    if completed.returncode != 0 or "S0_SMOKE_OK" not in combined:
+    missing = [marker for marker in ("S0_SMOKE_OK",) if marker not in combined]
+    if require_c7:
+        for marker in ("C7_FONT_OK", "C3_RATES_OK"):
+            if marker not in combined:
+                missing.append(marker)
+    if completed.returncode != 0 or missing:
         raise SystemExit(
-            f"headless smoke failed for {project} (exit {completed.returncode}, marker present={'S0_SMOKE_OK' in combined})"
+            f"headless smoke failed for {project} (exit {completed.returncode}, missing={missing})"
         )
     log(f"headless smoke passed for {project}")
 
@@ -94,12 +99,19 @@ def export_project(godot: Path, project: Path, flag: str, preset: str, output: P
     log(f"{flag} wrote {output} ({output.stat().st_size} bytes)")
 
 
-def run_project(godot: Path, project: Path, preset: str, export_flag: str, export_path: Path) -> None:
+def run_project(
+    godot: Path,
+    project: Path,
+    preset: str,
+    export_flag: str,
+    export_path: Path,
+    require_c7: bool,
+) -> None:
     if not (project / "project.godot").is_file():
         raise SystemExit(f"missing {project / 'project.godot'}")
     check_scripts(godot, project)
     import_project(godot, project)
-    smoke(godot, project)
+    smoke(godot, project, require_c7)
     export_project(godot, project, export_flag, preset, export_path)
 
 
@@ -121,10 +133,17 @@ def main() -> int:
         )
     else:
         log("game/project.godot is present; running the same headless suite against it.")
-        run_project(args.godot, game, args.preset, "--export-pack" if args.suite == "c1" else "--export-release", args.export_path.with_name("game-" + args.export_path.name))
+        run_project(
+            args.godot,
+            game,
+            args.preset,
+            "--export-pack" if args.suite == "c1" else "--export-release",
+            args.export_path.with_name("game-" + args.export_path.name),
+            False,
+        )
     spike = root / "tests" / "spikes" / "s0"
     flag = "--export-pack" if args.suite == "c1" else "--export-release"
-    run_project(args.godot, spike, args.preset, flag, args.export_path)
+    run_project(args.godot, spike, args.preset, flag, args.export_path, True)
     log(f"suite {args.suite} passed for the S-0 spike")
     return 0
 

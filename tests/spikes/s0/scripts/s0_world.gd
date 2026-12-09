@@ -6,7 +6,7 @@ extends Node3D
 ## The 256 m tile load is a local stand-in that reads a WorldTile-shaped JSON file.
 
 const MANIFEST_PATH := "res://data/scene_manifest.json"
-const TILE_PATH := "res://data/tile_t_0_0.json"
+const TILE_PATH := "res://data/tile_+0_+0.json"
 
 var manifest: Dictionary = {}
 var buildings: int = 0
@@ -22,7 +22,8 @@ var _ped_mesh: MultiMesh
 var _ped_bases: Array[Vector3] = []
 var _vehicles: Array[Node3D] = []
 var _animated: Array[Node3D] = []
-var _tick: int = 0
+var _ai_steps: int = 0
+var _ai_accum: float = 0.0
 var _tile: Node3D
 var _tile_op_pending: bool = false
 
@@ -37,8 +38,21 @@ func _ready() -> void:
 func step_logic(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
-	_tick += 1
-	var time := float(_tick) * delta
+	# AI and the stand-in sim run at 20 Hz. Godot's physics server still ticks
+	# at physics/common/physics_ticks_per_second (60) with max_physics_steps_per_frame 4.
+	var step := 1.0 / float(ProjectSettings.get_setting("s0/ai_logic_hz"))
+	_ai_accum += delta
+	while _ai_accum >= step:
+		_ai_accum -= step
+		_run_ai(step)
+		if _ai_accum > 0.25:
+			_ai_accum = 0.0
+			break
+
+
+func _run_ai(step: float) -> void:
+	_ai_steps += 1
+	var time := float(_ai_steps) * step
 	if _ped_mesh != null:
 		for index in _ped_bases.size():
 			var base := _ped_bases[index]
@@ -52,10 +66,10 @@ func step_logic(delta: float) -> void:
 	for index in _animated.size():
 		var body := _animated[index]
 		body.position.y = 1.0 + sin(time * 2.0 + float(index)) * 0.25
-	if _tick == 30:
+	if _ai_steps == 10:
 		_load_tile()
 		_tile_op_pending = true
-	elif _tick == 90:
+	elif _ai_steps == 20:
 		_unload_tile()
 		_tile_op_pending = true
 
@@ -136,6 +150,8 @@ func _build() -> void:
 	_add_pedestrians(generated)
 	_add_animated(generated)
 	_add_vehicles(generated)
+	_add_physics(generated)
+	_add_bangla_label(generated)
 
 
 func _add_buildings(parent: Node3D) -> void:
@@ -217,6 +233,45 @@ func _add_vehicles(parent: Node3D) -> void:
 		body.position = Vector3(0.0, 0.6, -200.0 + float(index) * 12.0)
 		parent.add_child(body)
 		_vehicles.append(body)
+
+
+func _add_physics(parent: Node3D) -> void:
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "PhysicsFloor"
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(500, 1, 500)
+	floor_shape.shape = floor_box
+	floor_body.position = Vector3(0, -0.5, 0)
+	floor_body.add_child(floor_shape)
+	parent.add_child(floor_body)
+
+	var body := RigidBody3D.new()
+	body.name = "PhysicsProbe"
+	body.position = Vector3(2, 3, 2)
+	var shape_node := CollisionShape3D.new()
+	var cube := BoxShape3D.new()
+	cube.size = Vector3(0.5, 0.5, 0.5)
+	shape_node.shape = cube
+	body.add_child(shape_node)
+	parent.add_child(body)
+
+
+func _add_bangla_label(_parent: Node) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "BanglaLabel"
+	var label := Label.new()
+	label.text = "ঢাকা"
+	label.position = Vector2(16, 16)
+	var font := FontFile.new()
+	var err := font.load_dynamic_font("res://fonts/NotoSansBengali-VF.ttf")
+	if err != OK:
+		push_error("C7 font failed to load in the spike scene")
+	else:
+		label.add_theme_font_override("font", font)
+		label.add_theme_font_size_override("font_size", 32)
+	layer.add_child(label)
+	add_child(layer)
 
 
 func _load_tile() -> void:
