@@ -11,9 +11,8 @@ A **gameplay pressure loop**: the city reacts when the player causes public harm
 **[Architect ruling 7]** Police is an **NPC archetype under `game/modules/npc` for M2**, with its own module only if scope grows. Gameplay owns the world clock (`IWorldClock`, time of day only in M2) and player state (`IPlayerState`), both read-only, with headers defined by the Architect in `libs/dow_core`. Gameplay "must not contain world/AI logic" [A], so wanted/police *AI* stays in `dow_npc_logic`.
 
 Implications [P, consistent with the ruling]:
-- Logic lives in `libs/dow_npc_logic` (a `police` area inside the lib is fine; it is not a separate owned path). Presentation and archetype data live under `game/modules/npc` and `game/assets/characters`.
-- The v1 `/Source/Police/` path does not exist in the Godot layout and will not be created.
-- **M2:** junction-duty / light patrol as a police **archetype** (Animated/Full near the player, Statistical/Lite far away) is in scope under `game/modules/npc`.
+- Logic lives in `libs/dow_npc_logic` (a `police` area inside the lib is fine; it is not a separate owned path). Presentation and archetype data live under `game/modules/npc` and `game/assets/characters`. The adapter is `extensions/npc`.
+- **M2:** junction-duty / light patrol as a police **archetype** (Animated/Full near the player, Statistical/Lite far away) is in scope under `game/modules/npc`. Officers use the same four ADR-006 tiers and the same caps (at most 8 Full, at most 60 Animated, at most 400 Lite/Statistical, 460 pedestrians in total).
 - **The full wanted ladder, backup/roadblock requests, and detention flow remain post-M2** (milestone N6) unless Gameplay/GTA-1 pulls them forward. Nothing in the ruling required the ladder itself in M2.
 
 ## 3. Depiction principles (unchanged from v1, non-glorifying)

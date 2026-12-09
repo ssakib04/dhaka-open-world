@@ -4,7 +4,7 @@
 
 ## 1. Goals
 
-Make Mirpur 10/11 feel inhabited inside a very tight budget: <= 1.5 ms of **engine-free crowd logic plus adapter sync** for 460 pedestrians (<= 400 Statistical/Lite, <= 60 Animated, <= 8 Full) on a fanless 8 GB M2 Air at 30 fps / 1280x720 [A: INTEGRATION §7; Architect ruling 1]. Engine animation evaluation, character physics and rendering are **outside** that 1.5 ms; a separate Proposed line, **NPC animation + character physics <= 1.5 ms**, is counted inside the shared 8 ms game-thread total, and S-0 criterion C3 measures both [Architect ruling 1]. The same code must also run on Windows (verified only by CI and community testers) [A: ADR-010]. Everything that is not rendering lives in an engine-free C++20 library so it can be unit-tested on free runners [A: ADR-002, ADR-008].
+Make Mirpur 10/11 feel inhabited inside a very tight budget: <= 1.5 ms of **engine-free crowd logic plus adapter sync** for 460 pedestrians (<= 400 Statistical/Lite, <= 60 Animated, <= 8 Full) on a fanless 8 GB M2 Air at 30 fps / 1280x720 [A: INTEGRATION §7; Architect ruling 1]. Engine animation evaluation, character physics and rendering are **outside** that 1.5 ms; a separate Proposed line, **NPC animation + character physics <= 1.5 ms**, is counted inside the shared 8 ms game-thread total, and S-0 criterion C3 measures both [Architect ruling 1]. The same code must also run on Windows (verified only by CI and outside testers) [A: ADR-010]. Everything that is not rendering lives in an engine-free C++20 library so it can be unit-tested on free runners [A: ADR-002, ADR-008].
 
 Non-goals here: final animation graphs, art, networking (offline single player for M2, relayed by GTA-1), engine module code.
 
@@ -65,12 +65,12 @@ These cadences are design values to be tuned against measurement; they are not m
 
 ## 6. Dual representation in Godot [P]
 
-| Tier [A: ADR-006] | Godot representation | Notes |
+| Tier [A: ADR-006] | Godot 4 representation | Notes |
 |---|---|---|
-| Statistical | MultiMesh instances (billboards / very low poly), one MultiMesh per tile per archetype [A: INTEGRATION §3.4] | Buffer filled by the extension from procedural positions |
-| Lite | Same MultiMeshes; instance transforms from `LiteSoA` | No physics, no skeleton; walk cycle by vertex-shader or baked animation texture (art/shader decision [Q]) |
-| Animated | Pooled skinned characters (skeleton + simple animation state), <= 60 | Transform driven by the library; no physics body required [A: "skinned, simple navigation"] |
-| Full | Pooled characters with physics body, full animation, audio, interaction, <= 8 | "Full physics/behaviour near the player" [A] |
+| Statistical | `MultiMeshInstance3D` billboards or very low poly, one per tile per archetype [A: INTEGRATION §3.4] | No per-person entity. Buffer filled by `extensions/npc` from procedural positions |
+| Lite | Same `MultiMeshInstance3D` nodes; instance transforms from `LiteSoA` | Struct-of-arrays in `libs/dow_npc_logic`. No physics, no skeleton |
+| Animated | Pooled skinned characters in `game/modules/npc`, <= 60 | Skinned, simple navigation. Transform driven by the library; no physics body required [A] |
+| Full | Pooled characters with a physics body, full animation, audio, interaction, <= 8 | Full physics and behaviour near the player [A] |
 
 Promotion/demotion rebinds a library row to a pooled node (or releases it) and keeps the same `DowId`, archetype and presentation seed, so identity does not change. Hysteresis radii and a minimum dwell time prevent flicker [P].
 
@@ -225,21 +225,22 @@ A `contract-request` issue assigned to the Architect is drafted in [contract-req
 
 Stat counters under `dow_stat/npc/*` [A pattern]: `count_statistical`, `count_lite`, `count_animated`, `count_full`, `logic_ms_avg`, `logic_ms_p99`, `anim_phys_ms_avg` (the separate animation+physics budget), `promotions_per_s`, `path_fail`, `budget_overflow` [P names]. Log prefix `[dow.npc]`, none in hot loops [A].
 
-## 11. Engine mapping (Godot, one engine, options for the hot spots)
+## 11. Godot 4 mapping
 
-v1 listed Unreal and Unity options side by side. That table is replaced by the Godot 4 mapping below. Mass/DOTS concepts map to Godot 4 as `MultiMeshInstance3D`, `NavigationServer3D` / `NavigationAgent3D`, GDExtension, `Node` / `Resource`, and signals.
+One engine. Simulation stays in `libs/dow_npc_logic` (C++20, engine-free). Godot sees only the adapter and the glue.
 
-| Concern | Choice | Godot 4 |
+| Concern | Where | Godot 4 |
 |---|---|---|
-| Crowd storage | Own SoA (above); no ECS framework, no Mass [A: ADR-006] | Not Mass/DOTS. Statistical/Lite: `MultiMeshInstance3D` (one per tile per archetype). Animated/Full: pooled character nodes |
-| Rendering | MultiMesh per tile per archetype (S/L), pooled skinned nodes (A/F) — **not** charged to the 1.5 ms logic budget [Architect ruling 1] | `MultiMeshInstance3D` for Statistical/Lite; pooled skinned `Node3D` characters for Animated/Full |
-| GDExtension | godot-cpp, C++20; fills MultiMesh buffers directly [A: ADR-001 evidence]; adapter sync **is** inside the 1.5 ms | GDExtension (godot-cpp), C++20 |
-| Navigation | Library A* on the ped network (all tiers); Godot NavigationServer only optional for Animated/Full local avoidance, decided at S-0 [P] [Q: not ruled] | `NavigationServer3D` / `NavigationAgent3D` optional for Animated/Full local avoidance only; library A* stays authoritative |
-| Behaviour | Own utility + compact task-graph VM in the library; no Godot BT plugin dependency (free-only, engine-free) [P] | Library VM; presentation data is `Node` / `Resource` |
-| Physics | Full tier only, kinematic body; no physics for Animated/Lite [A]. Charged to the separate "NPC animation + character physics <= 1.5 ms" line [Architect ruling 1] | Full-tier kinematic body on the character `Node` |
-| Audio | Events to the Audio module via the bus, tags `Dow.Npc.<Event>` [Architect ruling 3] | Bus tags bridged to Godot signals |
-| Clock / player | Read-only `IWorldClock`, `IPlayerState` from `dow_core` [Architect ruling 7] | Read-only interfaces from `dow_core`, injected by the adapter |
-| Mass / DOTS concepts | Retired as the engine mapping [A: ADR-001, ADR-006] | `MultiMeshInstance3D`, `NavigationServer3D` / `NavigationAgent3D`, GDExtension, `Node` / `Resource`, signals |
+| Crowd storage | `libs/dow_npc_logic` struct-of-arrays [A: ADR-006] | Statistical/Lite: `MultiMeshInstance3D`, one per tile per archetype. Animated/Full: pooled character nodes |
+| Rendering | `extensions/npc` writes instance buffers | `MultiMeshInstance3D` for Statistical/Lite; pooled skinned `Node3D` for Animated/Full. Not charged to the 1.5 ms logic budget [Architect ruling 1] |
+| Adapter | `extensions/npc` | GDExtension (godot-cpp, C++20). Buffer writes and node-transform sync are inside the 1.5 ms |
+| Glue | `game/modules/npc` | GDScript and `.tscn` scenes. No simulation rules |
+| Assets | `game/assets/characters` | Character `Resource` data and meshes |
+| Navigation | A* in `libs/dow_npc_logic` for every tier | `NavigationServer3D` / `NavigationAgent3D` optional for Animated/Full local avoidance only [P] [Q: not ruled] |
+| Behaviour | Utility and task-graph VM in the library | Presentation is a `Node` or `Resource`. No behaviour-tree plugin |
+| Physics | Full tier only [A] | Kinematic body on the character `Node`. Charged to the separate animation-plus-physics line [Architect ruling 1] |
+| Audio | Tags `Dow.Npc.<Event>` [Architect ruling 3] | Bus events bridged to Godot signals |
+| Clock / player | `IWorldClock`, `IPlayerState` in `libs/dow_core` [Architect ruling 7] | Injected by `extensions/npc` |
 
 ## 12. Answered vs open
 
