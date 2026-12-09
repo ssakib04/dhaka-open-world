@@ -40,3 +40,17 @@ Outputs: `out/tiles_<size>/tile_<ix>_<iy>.geojson` (ids like `+0_+0`), `out/parq
 Tested with Python 3.13, requests 2.34.2, shapely 2.2.0, pyproj 3.8.0, pyarrow 26.0.1, numpy 2.5.5, scipy 1.18.1, matplotlib 3.11.2, rasterio 1.5.2 (on the box, 2026-12-04). Not tested on other versions or Windows.
 
 Known gaps: no multipolygon/`building:part` assembly, no holes, no intersection meshes, no Godot importer yet (held until S-0), DEM is a 30 m DSM (not usable for road grade). All defaults (lanes, widths, speeds, floor heights) are assumptions, flagged by `*_src` fields.
+
+## CI
+
+`.github/workflows/worldgen.yml` runs the Mirpur 10 core pipeline on a free `ubuntu-latest` runner (Python 3.12). It runs on manual dispatch, and on push or pull request when `tools/worldgen/**` or the workflow file changes. The job installs `requirements.txt` (pip cache), restores or saves `out/cache` with a key from `fetch.py`, then runs:
+
+```
+python tools/worldgen/fetch.py --extended
+python tools/worldgen/dow_pipeline.py
+python tools/worldgen/verify_outputs.py
+python tools/worldgen/road_graph_export.py
+python tools/worldgen/verify_road_graph.py
+```
+
+If every Overpass mirror fails, the job fails. `out/tiles_256` and `out/road_graph` are uploaded as the artifact `worldgen-mirpur10` and kept for 14 days. Those outputs are not committed.
