@@ -1,0 +1,66 @@
+name: Windows tester report
+description: Paste a perf_run JSON from your own Windows PC and say what happened. Synthetic or stub results do not count.
+title: "[Windows tester] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for a person running the Windows build on their own machine.
+        No telemetry is collected. Paste the JSON file that `perf_run` wrote.
+
+        A result counts toward the Windows support gate only when `synthetic` is false and `heat_soaked` is true.
+        Three independent results on different machines are required before anyone may claim Windows support.
+        See `docs/qa/windows-testers.md`.
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      description: For example Windows 11 24H2. Write unknown if you did not check.
+      placeholder: unknown
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU model
+      placeholder: unknown
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU model
+      placeholder: unknown
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: Installed RAM
+      placeholder: unknown
+    validations:
+      required: true
+  - type: textarea
+    id: perf-json
+    attributes:
+      label: perf_run JSON
+      description: Paste the full JSON. Do not trim it. Stub and synthetic files do not count.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What you saw
+      description: Did it boot, accept input, crash, or stay playable? If you only ran the benchmark, say that.
+    validations:
+      required: true
+  - type: dropdown
+    id: own-machine
+    attributes:
+      label: Is this your own computer?
+      options:
+        - "Yes, this is my machine"
+        - "No or unknown"
+    validations:
+      required: true

@@ -1,0 +1,36 @@
+name: QA T0
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: qa-t0-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: T0 lint and docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Record runner OS, CPU, and RAM
+        run: python tools/qa/ci/print_runner_info.py --out runner-info.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runner-info-t0
+          path: runner-info.txt
+          retention-days: 14
+      - name: Byte-compile QA Python
+        run: python -m compileall -q tools/qa tests/qa
+      - name: Required files and proposed budget
+        run: python tools/qa/ci/t0_check.py

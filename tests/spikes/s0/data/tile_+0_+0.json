@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "tile_id": "+0_+0",
+  "bounds": [0, 0, 256, 256],
+  "content_hash": "sha256:s0-placeholder-not-a-worldgen-output",
+  "input_hashes": {"geo": "none", "roadgraph": "none"},
+  "terrain": {"dem_ref": "s0-placeholder", "base_z": 0},
+  "buildings": [],
+  "props": [],
+  "landuse": [],
+  "roads": {"edge_ids": []},
+  "pois": [],
+  "note": "Stand-in fixture for spike S-0. tile_id uses the worldgen formula id = f\"{ix:+d}_{iy:+d}\" from docs/architecture/worldgen-architecture.md (origin tile +0_+0). Not generated geography and not a catalogue asset."
+}
