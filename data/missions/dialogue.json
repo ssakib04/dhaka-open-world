@@ -1,0 +1,60 @@
+{
+  "generator": {
+    "git_sha": "d17f73d7641463007a29337a42d1e3c6928686f3",
+    "tool": "hand-authored",
+    "version": "0.1.0"
+  },
+  "review": "TV-LANG",
+  "schema_version": "0.1.0",
+  "strings": [
+    {
+      "bn": "চা খাও। সার্কেলে একটা ভেজা পাতা আছে।",
+      "en": "Sit. There is a wet page at the circle.",
+      "id": "m004.s1.rahela",
+      "review": "TV-LANG",
+      "speaker": "CH-003"
+    },
+    {
+      "bn": "সিএনজিতে উঠো।",
+      "en": "Get in the CNG.",
+      "id": "m004.s2.enter",
+      "review": "TV-LANG",
+      "speaker": "CH-001"
+    },
+    {
+      "bn": "পাতাটা দাও।",
+      "en": "Give me the page.",
+      "id": "m018.gola",
+      "review": "TV-LANG",
+      "speaker": "CH-023"
+    },
+    {
+      "bn": "চলো, সরে যাই।",
+      "en": "Come on, get clear.",
+      "id": "m018.escape",
+      "review": "TV-LANG",
+      "speaker": "CH-001"
+    },
+    {
+      "bn": "পাতাটা আমি রেখে দিচ্ছি।",
+      "en": "I will keep the page here.",
+      "id": "m019.rahela",
+      "review": "TV-LANG",
+      "speaker": "CH-003"
+    },
+    {
+      "bn": "সবাইকে বলো।",
+      "en": "Tell the stall.",
+      "id": "m019.tell",
+      "review": "TV-LANG",
+      "speaker": "CH-001"
+    },
+    {
+      "bn": "এখন না।",
+      "en": "Not yet.",
+      "id": "m019.wait",
+      "review": "TV-LANG",
+      "speaker": "CH-001"
+    }
+  ]
+}

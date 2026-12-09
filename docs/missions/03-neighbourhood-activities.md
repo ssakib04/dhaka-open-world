@@ -158,7 +158,7 @@ Note: A "TO VERIFY" label on a *real* entry means the existence/position/status 
 
 ## 6. What is serialized
 
-Neighbourhood activities outside the Milestone 2 slice are not JSON yet. The Mirpur 11 rickshaw-art workshop (`NA-MIR11-01`) waits on M-003, which is deferred. The slice files are `data/missions/M-004.json`, `SA-002.json`, and `SA-008.json`.
+Neighbourhood activities outside the Milestone 2 slice are not JSON yet. The Mirpur 11 rickshaw-art workshop (`NA-MIR11-01`) waits on M-003, which is deferred. The slice files are `data/missions/m-004.json`, `sa-002.json`, and `sa-008.json`.
 
 ## 7. Open questions (area-specific)
 1. Does the world model present-day Dhaka (metro operating) or a fictionalised timeline? Still open. The architecture docs do not decide it. Milestone 2 does not board a train either way; the Mirpur 10 station may be visible if it falls inside the core. `[TV-GEO]`

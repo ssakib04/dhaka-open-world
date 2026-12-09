@@ -6,12 +6,15 @@ Commit `57b2845` on `feature/architecture` does not contain `data/schemas/` or a
 
 `generator.git_sha` is that architecture commit, the revision the fields were aligned to. It is not the hash of this file. `tool` is `hand-authored` until `libs/dow_mission` exists.
 
-| File | Id | Milestone 2 |
+| File | Id | Ship |
 |---|---|---|
-| `M-004.json` | M-004 | 5-minute mission (compressed adda + one CNG loop) |
-| `SA-002.json` | SA-002 | Adda Hours, after M-004 |
-| `SA-008.json` | SA-008 | CNG fares inside the core, after M-004 |
+| `m-004.json` | M-004 | Beginning. Stall, CNG, circle. |
+| `m-018.json` | M-018 | Middle. Stand, then get away. |
+| `m-019.json` | M-019 | End. Return the page. |
+| `dialogue.json` | — | English and Bangla lines. Bangla is `[TV-LANG]`. Not a mission file. |
+| `sa-002.json` | SA-002 | Post-launch side activity. |
+| `sa-008.json` | SA-008 | Post-launch CNG fares. |
 
-No Godot scenes, scripts, or resources. `libs/dow_mission` and `game/modules/mission` are not in this directory. Positions are location ids (`L-###`). ENU coordinates wait for the Geo Researcher's Mirpur 10 anchor (ADR-007, deliverable G1).
+Filenames are lowercase. Archetype strings look like `vehicle.cng` and `npc.CH-003`, never a raw integer. The vehicle catalogue's class id `cng_auto` is a different string; someone has to map them.
 
-The one vehicle class string is `cng` (proposed; Vehicle & Traffic has not confirmed it).
+Positions are location ids (`L-###`). ENU coordinates wait for the Geo Researcher's Mirpur 10 anchor (ADR-007). The runner is `game/modules/mission/core/mission_runner.gd` because ADR-002 reserves `libs/` for C++.

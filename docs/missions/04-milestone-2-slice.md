@@ -15,9 +15,9 @@ Sources for the box this slice has to fit (architecture commit `57b2845`, ARCHIT
 
 | File | Role | Where it plays |
 |---|---|---|
-| `data/missions/M-004.json` | The 5-minute mission. Compressed **M-004** (tea-stall adda) plus the in-core drive from **M-005**. | `L-011` Apa'r Cha, `L-017` Shaheen, `L-010` circle, `L-016` PKS stand |
-| `data/missions/SA-002.json` | Adda Hours, after the mission. | `L-011` |
-| `data/missions/SA-008.json` | Fare Tales, CNG only, after the mission. | `L-010` to `L-014` and back |
+| `data/missions/m-004.json` | The 5-minute mission. Compressed **M-004** (tea-stall adda) plus the in-core drive from **M-005**. | `L-011` Apa'r Cha, `L-017` Shaheen, `L-010` circle, `L-016` PKS stand |
+| `data/missions/sa-002.json` | Adda Hours, after the mission. | `L-011` |
+| `data/missions/sa-008.json` | Fare Tales, CNG only, after the mission. | `L-010` to `L-014` and back |
 
 Playable character is Nila (`CH-001`) only. Imran is not switched to. Ambient traffic uses the same class as the player so the build does not carry a second vehicle mesh.
 
@@ -59,7 +59,7 @@ All three sit on the Milestone 2 floor (≥ 60 animated, ≥ 30 vehicles, and th
 | M-002 Power's Gone | Deferred | Mirpur 11 bazaar, and it needs a load-shedding sim Milestone 2 does not have. |
 | M-003 Roof Rules | Deferred | Second playable character, Mirpur 11 rooftops, route graph. |
 | M-004 Adda | **In the slice, compressed** | Tea stall is a core candidate. Stamp puzzle, three-table rumour hunt, and the M-003 gate are removed. A short CNG loop is added so the one vehicle is actually driven. |
-| M-005 Circle Gridlock | **Rescoped, not its own file** | The full mission ends in a Pallabi lane, uses CNG, rickshaw-van, and bicycle, raises water, and runs a 90 s defend. Milestone 2 keeps only "drive one CNG around the circle", as stages S3–S5 of `M-004.json`. `M-005` stays reserved for the full mission later. |
+| M-005 Circle Gridlock | **Rescoped, not its own file** | The full mission ends in a Pallabi lane, uses CNG, rickshaw-van, and bicycle, raises water, and runs a 90 s defend. Milestone 2 keeps only "drive one CNG around the circle", as stages S3–S5 of `m-004.json`. `M-005` stays reserved for the full mission later. |
 | M-006 Photocopy Row | Deferred | Agargaon offices and a metro boarding. |
 | M-007 Taltola Tonic | Deferred | Market foot-chase outside the core; crowd and rain over the slice. |
 | M-008 Pillar Run | Deferred | Night truck convoy on the metro corridor; several vehicle classes. |

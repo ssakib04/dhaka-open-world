@@ -97,7 +97,7 @@ Rather than a single "wanted" star meter:
 
 ## 9. Data schema (JSON)
 
-Authoring format is JSON, not YAML. The Milestone 2 files under `data/missions/` are the worked example (`M-004.json`, `SA-002.json`, `SA-008.json`). A mission object has the fields in §9.1. Keys are sorted at every level when written to disk. `schema_version` is semver (`0.1.0`). `generator.git_sha` on those files is the architecture commit this data was aligned to, not a content hash of the mission file.
+Authoring format is JSON, not YAML. The Milestone 2 files under `data/missions/` are the worked example (`m-004.json`, `sa-002.json`, `sa-008.json`). A mission object has the fields in §9.1. Keys are sorted at every level when written to disk. `schema_version` is semver (`0.1.0`). `generator.git_sha` on those files is the architecture commit this data was aligned to, not a content hash of the mission file.
 
 Content ids (`M-###`, `SA-###`, `CH-###`, `L-###`, `FLAG_*`) stay strings in this schema. Sim entities created at runtime get a `DowId` (`uint64`) from the factory that spawns them. This data does not invent those integers. Positions are location ids. ENU metres (ADR-007) are filled only after the Geo Researcher publishes the Mirpur 10 anchor; until then coordinates are omitted rather than guessed.
 

@@ -8,7 +8,7 @@
   "choices": [],
   "difficulty_rating": 1,
   "generator": {
-    "git_sha": "57b2845561c7407eaf3bafa578d3252897b9855e",
+    "git_sha": "d17f73d7641463007a29337a42d1e3c6928686f3",
     "tool": "hand-authored",
     "version": "0.1.0"
   },

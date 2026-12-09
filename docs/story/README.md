@@ -11,6 +11,6 @@ Drafts in this folder:
 - [`04-environmental-storytelling.md`](04-environmental-storytelling.md) — props, radio, weather presentation
 - [`05-cultural-authenticity-checklist.md`](05-cultural-authenticity-checklist.md) — review checklist
 
-Mission structure and the Milestone 2 slice are in [`docs/missions/`](../missions/00-mission-framework.md). Engine-free JSON for that slice is in [`data/missions/`](../../data/missions/README.md).
+Mission structure and the Milestone 2 slice are in [`docs/missions/`](../missions/00-mission-framework.md). The 31 Dec ship cut is [`docs/missions/05-ship-scope-dec31.md`](../missions/05-ship-scope-dec31.md). JSON is in [`data/missions/`](../../data/missions/README.md).
 
-Runtime alignment (architecture commit `57b2845`, still proposed there except where the Owner has already approved): Godot 4.7.x pending spike S-0 (ADR-001). Mission rules belong in `libs/dow_mission` with no engine headers. The Godot adapter is `game/modules/mission`. Neither is implemented in these notes. Real Dhaka landmarks and brands may be shown accurately. Fictional organisations stay fictional. Real people, parties, and brands are not defamed.
+Runtime: Godot 4.7.x pending spike S-0 (ADR-001). ADR-002 keeps `libs/` as C++20, so the mission state machine is GDScript without a `Node` in `game/modules/mission/core/`, wrapped by `game/modules/mission/mission_host.gd`. Real Dhaka landmarks and brands may be shown accurately. Fictional organisations stay fictional. Real people, parties, and brands are not defamed.

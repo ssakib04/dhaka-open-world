@@ -1,0 +1,143 @@
+{
+  "area": "AREA-MIR10",
+  "chapter": "CHAP-03",
+  "characters": [
+    "CH-001",
+    "CH-023"
+  ],
+  "choices": [],
+  "difficulty_rating": 2,
+  "generator": {
+    "git_sha": "d17f73d7641463007a29337a42d1e3c6928686f3",
+    "tool": "hand-authored",
+    "version": "0.1.0"
+  },
+  "id": "M-018",
+  "notes": "Dec 31 ship mission 2 of 3. Middle: Gola wants the page. Nila talks to him, then gets away on the CNG. About 5 minutes. Escape distance is 30 m. Scene budget while this runs: 60 animated pedestrians, 400 statistical, 30 simulated vehicles, all archetype vehicle.cng. Counts include ambient traffic and are not added again by the mission. No cutscene. Dialogue is a text box.",
+  "prerequisites": {
+    "all": [
+      {
+        "flag": "FLAG_M004_DONE"
+      }
+    ]
+  },
+  "replay": {
+    "allowed": true,
+    "mode": "retry"
+  },
+  "rewards": {
+    "cash_bdt": 0,
+    "flags_set": [
+      "FLAG_M018_DONE"
+    ],
+    "items": [],
+    "standing": [
+      {
+        "area": "AREA-MIR10",
+        "delta": 5
+      }
+    ],
+    "unlocks": []
+  },
+  "schema_version": "0.1.0",
+  "skill_tags": [
+    "driving"
+  ],
+  "stages": [
+    {
+      "checkpoint": true,
+      "id": "S1",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "target": "L-016",
+            "text": {
+              "en": "Go to the stand"
+            },
+            "type": "goto"
+          },
+          {
+            "id": "O2",
+            "target": "CH-023",
+            "text": {
+              "en": "Talk to Gola"
+            },
+            "type": "talk"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "Gola"
+      }
+    },
+    {
+      "checkpoint": true,
+      "fail_conditions": [
+        {
+          "after_s": 90,
+          "result": "fail",
+          "type": "TIME_OUT"
+        }
+      ],
+      "id": "S2",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "text": {
+              "en": "Get back in the CNG"
+            },
+            "type": "drive",
+            "vehicle": "vehicle.cng"
+          },
+          {
+            "id": "O2",
+            "min_distance_m": 30,
+            "target": "npc.CH-023",
+            "text": {
+              "en": "Get 30 metres away from Gola"
+            },
+            "type": "evade"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "Get clear"
+      }
+    }
+  ],
+  "start": {
+    "location": "L-016",
+    "trigger": "walk_into_marker"
+  },
+  "systems_needed": [
+    "npc.dialogue",
+    "save.checkpoint",
+    "ui.waypoint",
+    "vehicle.cng"
+  ],
+  "tags": [
+    "m2",
+    "ship",
+    "mirpur10"
+  ],
+  "title": {
+    "bn": "স্ট্যান্ড",
+    "en": "Stand Off"
+  },
+  "type": "main",
+  "world_state": {
+    "traffic_density": "heavy",
+    "vehicle_class_id": "vehicle.cng",
+    "weather": {
+      "allowed": [
+        "clear",
+        "overcast"
+      ],
+      "mode": "allowed"
+    }
+  }
+}

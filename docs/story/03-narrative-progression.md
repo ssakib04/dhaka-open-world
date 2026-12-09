@@ -15,7 +15,7 @@
 | CHAP-10 | Epilogue | III | Free roam | Epilogue sequences | Ending-specific world state |
 
 ## 2. Gating rules
-- **Milestone 2 exception:** the first playable build does not open this chain. It runs the compressed Mirpur 10 mission in `data/missions/M-004.json` from `FLAG_NEW_GAME`, inside a 0.5 km × 0.5 km core. Pallabi, Mirpur 11, Agargaon, and the metro corridor stay out of that build. See `docs/missions/04-milestone-2-slice.md`.
+- **Milestone 2 exception:** the first playable build does not open this chain. It runs the compressed Mirpur 10 mission in `data/missions/m-004.json` from `FLAG_NEW_GAME`, inside a 0.5 km × 0.5 km core. Pallabi, Mirpur 11, Agargaon, and the metro corridor stay out of that build. See `docs/missions/04-milestone-2-slice.md`.
 - **Hard gates (story flags), full arc:** next chapter's main mission requires previous chapter's `FLAG_Mxxx_DONE`.
 - **Soft gates (open roam), full arc:** All four areas physically accessible after CHAP-03 (no invisible walls). Before then, "soft barriers": traffic closures, fiction-appropriate cordons (road repair, VIP movement — generic), and NPC advice ("Agargaon ekhon jaben na, shob offer-er gari").
 - **Standing gates:** Some side content requires `VAR_STANDING_<area>` ≥ threshold. Example: Rahela's rebuilt stall (≥ 60).
