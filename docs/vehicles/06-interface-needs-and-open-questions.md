@@ -64,7 +64,7 @@ Gameplay at `25a594a` also names `CanEnter(playerId, seat) -> bool`, `CancelEnte
 
 ## B. Road graph `dow-road-graph/1.1`
 
-Source: World Generation, `docs/architecture/road-graph-export-feasibility.md` section 9, commit `5a0d42d` (PR #8) [S57]. Section 9 is the contract this pack consumes. It is not an ADR. The Chief Architect may still override it. Where sections 1–8 of that note disagree with section 9, section 9 wins. `libs/dow_traffic_logic` is written against this JSON and its fixtures, engine-free.
+Source: World Generation, `docs/worldgen/road-graph-export-feasibility.md` section 9, commit `5a0d42d` (PR #8) [S57]. Section 9 is the contract this pack consumes. It is not an ADR. The Chief Architect may still override it. Where sections 1–8 of that note disagree with section 9, section 9 wins. `libs/dow_traffic_logic` is written against this JSON and its fixtures, engine-free.
 
 ### B1. Facts from schema 1.1
 - **Version.** `schema: "dow-road-graph/1.1"` and `schema_version: "1.1"` are on the manifest and on every chunk. The verifier fails if they are missing or disagree.
