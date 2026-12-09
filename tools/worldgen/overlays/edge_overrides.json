@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_comment": "Hand-authored per-edge usable-width overrides (kerb to kerb). Intentionally EMPTY. See README.md.",
+  "edges": []
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "_comment": "FORMAT EXAMPLE ONLY. The entry is flagged illustrative_only, which makes the exporter ignore it. The way id is a placeholder, not a measured alley.",
+  "edges": [
+    {
+      "osm_way_id": 0,
+      "dir": null,
+      "illustrative_only": true,
+      "source": "example only",
+      "verified": false
+    }
+  ]
+}
