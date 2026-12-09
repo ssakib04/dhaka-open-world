@@ -55,6 +55,31 @@ int main() {
   CHECK(!graph.restrictions[0].resolved);
   CHECK(!graph.restrictions[0].applied);
 
+  dow::LaneFollower follower;
+  follower.edge_id = 25588500791296LL;
+  follower.speed_mps = 5.0;
+  std::vector<dow::LaneFollower> followers{follower};
+  auto zero_step = dow::step_followers(graph, followers, 0.0);
+  CHECK(!zero_step.ok());
+  auto stepped = dow::step_followers(graph, followers, 0.05);
+  CHECK(stepped.ok());
+  CHECK(stepped.value() == 1);
+  CHECK(followers[0].s_m > 0.24 && followers[0].s_m < 0.26);
+  CHECK(followers[0].pose.x > graph.edges[0].centerline[0].x);
+  for (int i = 0; i < 4000; ++i) {
+    auto again = dow::step_followers(graph, followers, 0.05);
+    if (!again.ok()) {
+      CHECK(false);
+      break;
+    }
+  }
+  CHECK(followers[0].s_m > 40.0);
+  CHECK(followers[0].s_m < 60.0);
+  const double at_end = followers[0].s_m;
+  auto held = dow::step_followers(graph, followers, 0.05);
+  CHECK(held.ok());
+  CHECK(followers[0].s_m == at_end);
+
   if (g_failures != 0) {
     std::cerr << g_failures << " failed\n";
     return 1;

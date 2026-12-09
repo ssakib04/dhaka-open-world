@@ -66,4 +66,16 @@ struct RoadGraph {
 // dt must be > 0. It is the caller's fixed step and is not used to resample geometry.
 Result<RoadGraph, std::string> load_graph(const std::string& manifest_path, double dt);
 
+// One kinematic vehicle following a loaded edge. s_m is metres along the centerline.
+struct LaneFollower {
+  std::int64_t edge_id = 0;
+  double s_m = 0;
+  double speed_mps = 0;
+  GraphVec3 pose{};
+};
+
+// Advance followers by speed_mps * dt. The caller uses 0.05 s (20 Hz).
+// A follower stops at the end of its edge. No next edge is invented.
+Result<int, std::string> step_followers(const RoadGraph& graph, std::vector<LaneFollower>& followers, double dt);
+
 }  // namespace dow

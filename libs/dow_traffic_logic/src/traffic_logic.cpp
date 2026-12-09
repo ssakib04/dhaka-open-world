@@ -2,6 +2,7 @@
 
 #include "json_min.hpp"
 
+#include <cmath>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -267,6 +268,69 @@ Result<RoadGraph, std::string> load_graph(const std::string& manifest_path, doub
     }
   }
   return Result<RoadGraph, std::string>::ok(std::move(graph));
+}
+
+namespace {
+
+double segment_length(const GraphVec3& a, const GraphVec3& b) {
+  const double dx = b.x - a.x;
+  const double dy = b.y - a.y;
+  const double dz = b.z - a.z;
+  return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+GraphVec3 lerp_point(const GraphVec3& a, const GraphVec3& b, double t) {
+  GraphVec3 out;
+  out.x = a.x + (b.x - a.x) * t;
+  out.y = a.y + (b.y - a.y) * t;
+  out.z = a.z + (b.z - a.z) * t;
+  return out;
+}
+
+}  // namespace
+
+Result<int, std::string> step_followers(const RoadGraph& graph, std::vector<LaneFollower>& followers, double dt) {
+  if (!(dt > 0.0)) {
+    return Result<int, std::string>::err("dt must be > 0");
+  }
+  int advanced = 0;
+  for (LaneFollower& follower : followers) {
+    const DirectedEdge* edge = nullptr;
+    for (const DirectedEdge& candidate : graph.edges) {
+      if (candidate.id == follower.edge_id) {
+        edge = &candidate;
+        break;
+      }
+    }
+    if (edge == nullptr || edge->centerline.size() < 2) {
+      return Result<int, std::string>::err("follower edge is missing");
+    }
+    double length = 0.0;
+    for (std::size_t i = 1; i < edge->centerline.size(); ++i) {
+      length += segment_length(edge->centerline[i - 1], edge->centerline[i]);
+    }
+    follower.s_m += follower.speed_mps * dt;
+    if (follower.s_m < 0.0) {
+      follower.s_m = 0.0;
+    }
+    if (follower.s_m > length) {
+      follower.s_m = length;
+    }
+    double walked = 0.0;
+    follower.pose = edge->centerline.front();
+    for (std::size_t i = 1; i < edge->centerline.size(); ++i) {
+      const double span = segment_length(edge->centerline[i - 1], edge->centerline[i]);
+      if (walked + span >= follower.s_m || i + 1 == edge->centerline.size()) {
+        const double t = span > 0.0 ? (follower.s_m - walked) / span : 0.0;
+        const double clamped = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+        follower.pose = lerp_point(edge->centerline[i - 1], edge->centerline[i], clamped);
+        break;
+      }
+      walked += span;
+    }
+    ++advanced;
+  }
+  return Result<int, std::string>::ok(advanced);
 }
 
 }  // namespace dow
