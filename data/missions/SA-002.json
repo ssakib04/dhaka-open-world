@@ -1,0 +1,117 @@
+{
+  "area": "AREA-MIR10",
+  "chapter": "CHAP-03",
+  "characters": [
+    "CH-001",
+    "CH-003"
+  ],
+  "choices": [],
+  "difficulty_rating": 1,
+  "generator": {
+    "git_sha": "57b2845561c7407eaf3bafa578d3252897b9855e",
+    "tool": "hand-authored",
+    "version": "0.1.0"
+  },
+  "id": "SA-002",
+  "notes": "Repeatable after M-004. No cooldown field in the schema yet; design cooldown is 10 minutes and is not enforced by this file. Peaks include ambient sim: Full 1, Animated 60, Statistical 400, vehicles simulated 30, full mesh 8, full physics 0. Player stays on foot. Does not add a second crowd.",
+  "prerequisites": {
+    "all": [
+      {
+        "flag": "FLAG_M004_DONE"
+      }
+    ]
+  },
+  "replay": {
+    "allowed": true,
+    "mode": "retry"
+  },
+  "rewards": {
+    "cash_bdt": 0,
+    "flags_set": [],
+    "items": [],
+    "standing": [
+      {
+        "area": "AREA-MIR10",
+        "delta": 2
+      }
+    ],
+    "unlocks": []
+  },
+  "schema_version": "0.1.0",
+  "skill_tags": [
+    "social"
+  ],
+  "stages": [
+    {
+      "checkpoint": false,
+      "id": "S1",
+      "objectives": {
+        "items": [
+          {
+            "id": "O1",
+            "target": "L-011",
+            "text": {
+              "en": "Sit at Apa'r Cha"
+            },
+            "type": "goto"
+          },
+          {
+            "dialogue_id": "sa002.rahela",
+            "id": "O2",
+            "target": "CH-003",
+            "text": {
+              "en": "Pick a topic with Rahela"
+            },
+            "type": "talk"
+          },
+          {
+            "count": 1,
+            "id": "O3",
+            "target": "L-011",
+            "text": {
+              "en": "Leave with one rumour"
+            },
+            "type": "collect"
+          }
+        ],
+        "mode": "sequence"
+      },
+      "title": {
+        "en": "One more cup"
+      }
+    }
+  ],
+  "start": {
+    "location": "L-011",
+    "trigger": "npc_interaction"
+  },
+  "systems_needed": [
+    "audio.ambient",
+    "economy.fare",
+    "npc.dialogue",
+    "ui.dialogue"
+  ],
+  "tags": [
+    "m2",
+    "repeatable"
+  ],
+  "title": {
+    "bn": "আড্ডা",
+    "en": "Adda Hours"
+  },
+  "type": "side",
+  "world_state": {
+    "time_of_day": {
+      "from": "16:00",
+      "mode": "allowed",
+      "to": "21:00"
+    },
+    "weather": {
+      "allowed": [
+        "clear",
+        "overcast"
+      ],
+      "mode": "allowed"
+    }
+  }
+}

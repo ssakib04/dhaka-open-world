@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "_comment": "FORMAT EXAMPLE ONLY. The single entry is flagged illustrative_only, which makes the exporter ignore it. Its coordinates are placeholders, not a measurement of anything real; clearance_m is null on purpose.",
+  "obstacles": [
+    {
+      "id": "example-deck-001",
+      "illustrative_only": true,
+      "kind": "viaduct_deck",
+      "polygon_crs": "local",
+      "polygon": [[0, 0], [30, 0], [30, 9], [0, 9]],
+      "blocks_vehicles": false,
+      "clearance_m": null,
+      "clearance_note": "vertical clearance above the road surface under the structure; null = unknown",
+      "source": "example only",
+      "source_note": "replace with e.g. survey / authoritative drawing / own photo-based measurement, and say which",
+      "verified": false
+    },
+    {
+      "id": "example-pier-001",
+      "illustrative_only": true,
+      "kind": "pier",
+      "polygon_crs": "EPSG:4326",
+      "polygon": [[90.3700, 23.8090], [90.37002, 23.8090], [90.37002, 23.80902], [90.3700, 23.80902]],
+      "blocks_vehicles": true,
+      "clearance_m": null,
+      "source": "example only",
+      "verified": false
+    }
+  ]
+}
