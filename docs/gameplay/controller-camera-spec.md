@@ -99,8 +99,9 @@ Failed enter does not call `HandOverInput`. Denied exit does not call `ReleaseIn
 | `camera_collision_skin` | 0.08 | m | SpringArm3D margin |
 | `camera_min_distance` | 0.6 | m | SpringArm3D |
 | `camera_return_speed` | 8.0 | m/s | Follow camera |
+| `MaxEnterSpeed` | 1.5 | m/s (Proposed) | Vehicle owns it. Gameplay reads it for the enter prompt |
 
-No seated-camera row. Those numbers stay in the vehicle notes.
+No seated-camera row. Those numbers stay in the vehicle notes. `MaxEnterSpeed` is the one vehicle-owned row: `RequestEnter` is refused when vehicle speed is above it. The 1.5 m/s default is Proposed. `docs/vehicles/06` at `1dbecbc` still says the value is unset.
 
 ## 4. Acceptance
 

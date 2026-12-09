@@ -27,7 +27,7 @@ M2-S0  Consume the S-0 spike outcome
 M2-9  (parallel, after M2-1) Save section and stubs
 ```
 
-M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish against a dummy `IInteractable` before `DowSandboxVehicle` exists. M2-7 depends on Vehicle adding that scene, which instances `DowVehicle`, and on confirming the seat `Marker3D` procedure. Gameplay does not build either node.
+M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and finish against a dummy `IInteractable` before `DowSandboxVehicle` exists. M2-7 depends on Vehicle adding that scene, which instances `DowVehicle` and exposes a seat `Marker3D`. Gameplay does not build either node. The marker name `SeatDriver` is Proposed.
 
 ## Tasks
 
@@ -101,10 +101,10 @@ M2-3 and M2-5 can proceed in parallel after M2-2. M2-6 can start after M2-1 and 
 ### M2-7 — Enter/exit with DowSandboxVehicle
 
 - **Depends on:** M2-3, M2-5, M2-6, and `DowSandboxVehicle` from the Vehicle engineer. That scene instances `DowVehicle` and implements `IInteractable` and `IVehicleEntry`, including `RequestEnter`, `RequestExit`, `HandOverInput`, `SuspendInput`, `ResumeInput`, and `ReleaseInput`. It owns the driving controller and the vehicle `Camera3D`. It exposes a seat `Marker3D`. Gameplay does not build that scene, that controller, or that camera. Gameplay calls `IVehicleEntry` only.
-- **Work:** Grounded enter, the handshake, the parked-body procedure (disable the `CharacterBody3D`; reparent the visual under the seat `Marker3D`; on release, reparent it back and place the body at the exit pose), deny paths, `ForceExit`, and the seated load path (skip the enter animation, same park procedure, `HandOverInput`, follow camera stays inactive). Confirm that procedure with the Vehicle engineer. `docs/vehicles/06` at `8973aaa` still says Vehicle writes the parked pawn’s transform.
+- **Work:** Grounded enter, including the Proposed `MaxEnterSpeed` of 1.5 m/s read from Vehicle for the prompt. The handshake disables the `CharacterBody3D` and reparents the visual under the seat `Marker3D` (Proposed name `SeatDriver`). `RequestExit` returns `ExitGrant.worldPose` (driver-side door first, clearance-checked, then other sides). `ReleaseInput` only hands input back and does not write the player. Gameplay then reparents the visual and places the body at that pose. Also deny paths, `ForceExit`, and the seated load path (skip the enter animation, same park procedure, follow camera stays inactive). Vehicle never writes the player node (`docs/vehicles/06` at `1dbecbc`).
 - **Accept:**
-  - A grounded `interact` seats the driver. After `HandOverInput`, driving input moves `DowVehicle`, not the parked body. The body’s collision, physics, and processing are off. The visual is under the seat `Marker3D`. The vehicle `Camera3D` is current and the follow camera is inactive.
-  - Exit reparents the visual back, places the body at the granted pose, returns input to the on-foot controller, and snaps the `SpringArm3D`. The follow `Camera3D` is current.
+  - A grounded `interact` below `MaxEnterSpeed` seats the driver. After `HandOverInput`, driving input moves `DowVehicle`, not the parked body. The body’s collision, physics, and processing are off. The visual is under the seat `Marker3D`. The vehicle `Camera3D` is current and the follow camera is inactive.
+  - `RequestExit` supplies the pose. `ReleaseInput` returns input and does not move the player. Gameplay reparents the visual, places the body at `ExitGrant.worldPose`, and snaps the `SpringArm3D`. The follow `Camera3D` is current.
   - A denied enter leaves the player on foot with no handover. A denied exit leaves the player seated: driving control and vehicle camera hooks stay with Vehicle.
   - `ForceExit` returns on-foot control and the follow camera.
   - Cancelling mid-enter does not leave a reserved seat, a stuck `Entering` state, or a handover that was not released.
@@ -132,4 +132,4 @@ Also out of scope here: the driving controller, vehicle physics, and the vehicle
 
 ## Open blockers
 
-Q4b in `architecture.md` §7 is still unanswered and does not block these tasks. M2-0 blocks on M2-S0. M2-7 blocks on `DowSandboxVehicle` and on Vehicle confirming the seat `Marker3D` procedure. M2-PS runs when a `project-setting` issue exists.
+Q4b in `architecture.md` §7 is still unanswered and does not block these tasks. The marker name `SeatDriver` and `MaxEnterSpeed` 1.5 m/s are Proposed and do not block M2-7. M2-0 blocks on M2-S0. M2-7 blocks on `DowSandboxVehicle`. M2-PS runs when a `project-setting` issue exists.
