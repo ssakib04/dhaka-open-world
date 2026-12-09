@@ -1,0 +1,89 @@
+[gd_scene load_steps=5 format=3 uid="uid://dowvehicle001"]
+
+[ext_resource type="Script" path="res://modules/vehicle/dow_vehicle.gd" id="1_script"]
+
+[sub_resource type="BoxShape3D" id="body_shape"]
+size = Vector3(1.3, 0.9, 2.658)
+
+[sub_resource type="BoxMesh" id="body_mesh"]
+size = Vector3(1.3, 0.9, 2.658)
+
+[sub_resource type="BoxMesh" id="wheel_mesh"]
+size = Vector3(0.12, 0.4, 0.4)
+
+[node name="DowVehicle" type="VehicleBody3D"]
+mass = 398.0
+can_sleep = false
+script = ExtResource("1_script")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("body_mesh")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("body_shape")
+
+[node name="WheelFL" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.35, -0.9)
+use_as_steering = true
+use_as_traction = false
+wheel_radius = 0.2
+wheel_rest_length = 0.2
+suspension_travel = 0.15
+suspension_stiffness = 40.0
+suspension_max_force = 12000.0
+damping_compression = 0.8
+damping_relaxation = 1.2
+wheel_friction_slip = 3.0
+mesh = SubResource("wheel_mesh")
+
+[node name="WheelFR" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.35, -0.9)
+use_as_steering = true
+use_as_traction = false
+wheel_radius = 0.2
+wheel_rest_length = 0.2
+suspension_travel = 0.15
+suspension_stiffness = 40.0
+suspension_max_force = 12000.0
+damping_compression = 0.8
+damping_relaxation = 1.2
+wheel_friction_slip = 3.0
+mesh = SubResource("wheel_mesh")
+
+[node name="WheelRL" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.35, 0.85)
+use_as_steering = false
+use_as_traction = true
+wheel_radius = 0.2
+wheel_rest_length = 0.2
+suspension_travel = 0.15
+suspension_stiffness = 40.0
+suspension_max_force = 12000.0
+damping_compression = 0.8
+damping_relaxation = 1.2
+wheel_friction_slip = 3.0
+mesh = SubResource("wheel_mesh")
+
+[node name="WheelRR" type="VehicleWheel3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.35, 0.85)
+use_as_steering = false
+use_as_traction = true
+wheel_radius = 0.2
+wheel_rest_length = 0.2
+suspension_travel = 0.15
+suspension_stiffness = 40.0
+suspension_max_force = 12000.0
+damping_compression = 0.8
+damping_relaxation = 1.2
+wheel_friction_slip = 3.0
+mesh = SubResource("wheel_mesh")
+
+[node name="seat_driver" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.9, -0.3)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 4.5)
+current = false
+fov = 70.0

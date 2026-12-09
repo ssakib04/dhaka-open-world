@@ -2,4 +2,8 @@
 out/
 .venv/
 __pycache__/
+
+# Godot import cache and local library builds.
 .godot/
+build/
+*.uid

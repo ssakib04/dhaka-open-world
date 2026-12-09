@@ -1,125 +1,116 @@
-# Pedestrian navigation
+# 03 — Pedestrian navigation (Godot-aligned)
 
-**Status:** Draft v0.1 — engine-agnostic  
-**Related:** [crowd LOD](04-crowd-simulation-lod.md), [pedestrian–vehicle](05-pedestrian-vehicle-interaction.md), [dependencies](08-dependencies-interfaces.md)
+**Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
 
 ## 1. Premise
 
-A Dhaka street is not a sidewalk-plus-zebra model with rare jaywalking. Footways are often narrow, broken, parked-on, or occupied by stalls. People walk in the carriageway as a normal choice. Mid-block crossing is routine. Markets are dense aisles, not open plazas. Navigation has to treat all of that as the default grammar, not as special cases on top of a Western traffic-rule base.
+In Dhaka the footway is often narrow, broken, occupied by stalls or parked vehicles; walking in the carriageway and crossing mid-block are normal. Navigation treats that as the default grammar. The Architect's own risk R7 says weak lane discipline and mixed modes are expected, and gives RoadGraph `mixed_zones` for it [A: ARCH §9, INTEGRATION §3.1].
 
-## 2. Layered map (what we query)
+## 2. Input data
 
-Navigation reads **three layers**, all expected from World Generation (see data contracts in the dependencies doc). If a layer is missing, the system must degrade, not assume a clean grid.
+**[Architect ruling 10]** The road-graph contract is **`dow-road-graph/1.1`**. The Architect's v0.1 (`road_graph.v0.schema.json` as published at `57b2845`) is **superseded**. The written 1.1 schema was not yet in the architecture docs this role read; the Architect said the rulings will land in a later `feature/architecture` commit (SHA pending). Until that schema file is readable, field-level references below follow **World Gen's 1.1 exporter** on `feature/world-generation` (read-only, last inspected this session) and will be reconciled when the official schema lands. NPC's `network` module should hide the field names behind one adapter so a schema tweak is local.
 
-| Layer | What it is | Who uses it |
-|-------|------------|-------------|
-| **Footway graph** | Polylines / corridors for sidewalks, medians, market aisles, alley walkways, building frontage strips. Nodes at corners, crossings, stand entries, stall gaps. Cost attributes: width, blockage, quality, weather. | Preferred global paths for almost all roles |
-| **Walkable mesh** | A continuous walkable surface for yards, compounds, parks, open market floors, mosque courtyards, station forecourts. | Short paths off the graph, local repair, crowd fill |
-| **Carriageway field** | Road surface plus a *pedestrian cost*, lane direction, speed of motor traffic, and entry/exit edges from the footway graph. Not a ban. | Informal walking, overflow when footways are blocked, mid-block crossing, vendor spillover |
+### 2.1 Road graph 1.1 — fields used for pedestrians (from World Gen's exporter; reconcile later)
 
-Optional but high-value annotations on those layers:
+World Gen's 1.1 export writes `schema: "dow-road-graph/1.1"`, directed int64 edge ids, 256 m chunks with a >= 48 m halo (edges keep a stable id across chunks), `drivingSide: "left"`, and ENU metres. Pedestrian-relevant fields observed in the exporter (not an exhaustive schema):
 
-- **Crossing opportunities:** formal zebra / signal (rare, still honour them), intersection scramble, mid-block preferred seams (where people already cross), refuge islands.
-- **Blockage:** parked vehicles, vendor pitches, construction, standing water. Dynamic blockage should be writeable at runtime (a stall sets up; a car parks).
-- **Loiter slots and queues:** points and short rails at tea stalls, stands, shop fronts.
-- **Banned or discouraged areas:** rail beds, construction interiors, unless a role is allowed.
+| Field (World Gen 1.1 exporter) | Use for pedestrians |
+|---|---|
+| Directed edges with `widthL` / `widthR` (and `_src`) | Carriageway half-widths; kerb-corridor offset |
+| `footpath_l_m` / `footpath_r_m` / `footpath_src` | Per-side footway width when known (null/`unknown` if untagged) |
+| Access tags including `foot` | Whether pedestrians are allowed on the edge |
+| `is_alley` / `alley_src` | Tight mixed streets; walking in the carriageway more often |
+| POIs snapped as `(edge, s, side)`, including type `crossing` and `level_crossing` | Formal / marked crossings attached to an edge |
+| Signals, including pedestrian/crossing signals classified separately | Signal-crossing timing (see 05) |
+| Overlay obstacles (polygons, optional clearance) | Blockage / avoid |
+| Chunk + halo | Streaming: build `PedNetwork` for loaded chunks plus halo |
 
-## 3. Path planning
+v0.1 concepts that may still appear in architecture prose (`mixed_zones`, `crossings[].kind = none`, `lanes[].allowed` including `"ped"`) are **not assumed** until they show up in the official 1.1 schema. If they survive, they are used as before.
 
-**Global.** Prefer the footway graph. A path request returns a corridor: a sequence of graph edges, optional mesh traverses, and zero or more **carriageway segments** (walk-along or cross). Cost is a sum of distance, surface quality, crowd congestion, traffic danger, and role bias.
+### 2.2 World tiles and queries [A, plus ruling 5]
 
-Role bias examples:
+WorldTile (256 m) still provides `landuse`, `props` (including `stall`), and `pois` as of the docs at `57b2845`. `IWorldQuery`: `ground_z`, `raycast`, `tile_for`, `is_tile_loaded`, `nearest_road_edge`, `land_use`, `pois_near(kind, pos, radius)`. Reads are thread-safe, return `Unknown` for unloaded tiles and never block [A: INTEGRATION §3.7].
 
-- Commuters pay more for danger but will accept carriageway when the footway is slow or blocked.
-- Shoppers and vendors stay on market aisles and frontage unless crossing.
-- Students accept tighter gaps and more mid-block crosses, especially in groups.
-- Anyone in heavy rain pays extra for uncovered segments if a sheltered alternative exists.
+**[Architect ruling 5]** This role will file `contract-request` issues (drafted, **not filed**) to the Architect and World Gen for these **tile layers**, and the Architect is leaving room for them in the tile schema:
 
-**Local.** Steering and avoidance sit on top of the corridor: neighbour separation, obstacle skirts, and temporary deviation onto the carriageway when a blockage appears mid-walk. Local repair should not replan the whole path unless the corridor is truly broken.
+| Requested layer | Purpose |
+|---|---|
+| `sidewalk` line class | Explicit sidewalk / footway geometry beside roads, not only per-edge width attributes |
+| `poi` point layer with a `kind` registry (`tea_stall`, `school`, and others) | Archetype anchors, adda slots, campus gates, police duty (kinds are a registry, not a closed enum in this doc) |
+| Optional per-tile `density` grid | Population director targets, on top of any `density_hint` |
 
-**Planner budget.** Path requests are pooled. Heroes get priority; Simulated agents reuse paths and replan less often; Proxies follow canned streams or a flow field and only snap to a graph edge.
+Until those layers ship, the director uses 1.1 footpath widths + derived kerb corridors, existing `props`/`pois`/`landuse`, and `ICrowdBudget` multipliers.
 
-The concrete planner (A* on the graph, funnel on the mesh, hierarchical) is an implementation choice. The **query interface** is the contract: `FindPedPath(from, to, role, flags) -> corridor`.
+### 2.3 Still not specified [Q]
 
-## 4. Informal crossing and jaywalking
+A pedestrian navmesh (who bakes it), standing water, and a runtime blockage-write API are not in the rulings. Stopgaps stay as in §3 and §7.
 
-Crossing is a first-class activity (`CrossCarriageway`), not a sneak off the navmesh.
+## 3. Pedestrian network (engine-free) [P]
 
-### 4.1 When an agent decides to cross
+The library builds a `PedNetwork` per loaded tile from RoadGraph data and keeps it in memory with a halo, using only `dow_roadgraph` types (no engine). It is **internal**: no new public contract.
 
-Utility or the path itself proposes a cross at:
+Construction rules (prefer 1.1 fields; degrade if a field is absent):
 
-- A formal crossing, if one is on the way and not too far out of path.
-- An intersection, often as a stream or a pack, including a diagonal scramble if traffic is slow or stopped.
-- A **mid-block seam** annotated by World Gen, or a dynamic choice when the destination is across the street and a gap is acceptable.
+1. **Corridor edges**: a `sidewalk` line from the requested tile layer, when present [Architect ruling 5]; else `footpath_l_m` / `footpath_r_m` when > 0; else kerb offsets from `widthL` / `widthR` (or half carriageway width) so a road without footway data still gets walkable kerb corridors with a higher danger cost.
+2. **Crossing links**: transverse links at snapped crossing POIs `(edge, s, side)` from the 1.1 export, and at junction nodes. When the official 1.1 schema restores a `crossings[]` array, use that too.
+3. **Informal seams** [P]: additional transverse candidate links at regular intervals (for example every 20-30 m) along road edges, flagged `informal`, with cost proportional to road class and speed. Real seams from data are preferred over generated ones.
+4. **Open space**: market / terminal / lane-free polygons (`mixed_zones` if present in 1.1, else `landuse.kind = market` and similar) contribute areas where agents steer freely between entry nodes (see section 5).
+5. **Cost attributes**: length, width, surface, danger (road class, speed), crowd penalty (updated by the director), sheltered flag (if data exists).
 
-"Jaywalking" here simply means a crossing that is not at a formal facility. It is **common and expected**.
+If no footway data exists at all, the network degrades to kerb corridors on every ped-allowed road. Degradation is logged `[dow.npc] WARNING` and counted in `dow_stat/npc/*`, never a crash [A: INTEGRATION §5].
 
-### 4.2 Gap acceptance
+## 4. Path planning
 
-Before committing, the agent samples oncoming vehicles (Traffic API) and computes a **gap-acceptance** score:
+- **Global**: A* over `PedNetwork` (all tiers share it). `FindPath(from, to, archetype_flags) -> Corridor` is an internal library function [P]. Cost = distance + surface + danger*role + crowd + weather.
+- **Role bias**: commuters pay more for danger but accept carriageway when the footway is slow or blocked; students accept tighter gaps; shoppers/vendors stay on market aisles and frontage; rain adds a penalty on unsheltered segments (if known).
+- **Budget**: Statistical needs no path (segment flow). Lite follows a precomputed edge sequence (reused per route, cached per archetype/route). Animated replans rarely and only on blockage. Full may request fresh paths with a per-frame cap. All A* calls are pooled and capped per tick [P].
+- **Long trips**: far agents are not walked end-to-end. They "enter" a stream and "exit" near the destination, or spawn at cull-safe tile edges on a route (no teleports in view) [P].
+- **Streaming**: agents on a tile that unloads despawn or migrate; incoming tiles fill toward their density target. `IWorldQuery::is_tile_loaded` / `Unknown` is handled by pausing entities at the edge of loaded space [A behaviour of query, P handling].
 
-```
-accept if min_arrival_time > role.gap_threshold * haste_modifier * group_modifier
-                         / weather_caution
-```
+## 5. Informal crossing and jaywalking
 
-- Thresholds are role data (students and hurried commuters accept tighter gaps; loiterers and agents with children-later would be conservative).
-- A **pack** uses the leader's decision; followers cross in the same window.
-- If the gap closes mid-crossing, the agent can **hurry**, **stop on a refuge**, or **retreat** if still near the origin kerb. They should not freeze in a live lane as the default.
-- Near-misses emit a perception event (horn, startle) and a short behavioural interrupt. They should be possible; they should not be a slapstick mill.
+Crossing is a first-class activity (`IntentKind::Cross` externally [A]).
 
-### 4.3 Crossing styles
+### 5.1 Decision
+- Prefer a formal crossing (snapped crossing POI, or a zebra/signal/footbridge record if 1.1 keeps one) if it is not too far out of path.
+- Otherwise use an `informal` seam: data-marked first, generated seams second.
+- Gap acceptance (needs a Traffic query, see 05): `accept if time_to_arrival_s > gap_threshold_s * haste * group_modifier / weather_caution`. Thresholds are per-archetype data.
+- Packs share the leader's decision. If the gap closes mid-crossing the agent hurries, stops on a refuge (if the data has one; contract does not [Q]) or retreats if near the origin kerb. No freezing in a live lane as default.
 
-| Style | Look | Use |
-|-------|------|-----|
-| Formal / queued | Wait, then walk a marked or implied line | Where World Gen marks a crossing and traffic yields or is stopped |
-| Stream | A ribbon of people in a slow gap, weaving | Typical arterial at peak, cars still rolling |
-| Dart | One or two people, short tight gap | Mid-block, low-to-medium traffic |
-| Pack | Students or a cluster, one decision, many bodies | Outside campuses, markets, bus stands |
-| Weave-through | Step between near-stationary or crawling vehicles | Jam or dense mixed traffic; see vehicle interaction doc |
+### 5.2 Crossing styles (design vocabulary) [P]
+Formal/queued, stream, dart, pack, weave-through (Animated/Full only; see 05 §3).
 
-Agents do not teleport across. Crossing has a committed state so Traffic can *see* a claimed corridor (a cheap occupancy or intent field) and react.
+### 5.3 Tier behaviour
+Statistical: a flow count over the crossing. Lite: crosses only at annotated/snapped crossings or when streamed behind an Animated leader. Animated/Full: any seam with gap acceptance.
 
-## 5. Dense market crowds
+## 6. Dense markets [P]
 
-Markets (kitchen markets, sidewalk bazaars, New-Market-like fabrics halls if present) need a different local regime:
+Market regime applies in `mixed_zones.kind = market` or `landuse.kind = market`:
+- Tighter avoidance radii, lower speeds, less overtaking.
+- Vendor pitches (`props.type = stall`) are soft obstacles with a service front; paths route around them.
+- No carriageway overflow inside the zone; overflow goes back to adjacent street edges.
+- Comfort density cap per zone from the optional per-tile `density` grid when present [Architect ruling 5], else any `density_hint` and the `ICrowdBudget` per-zone multiplier; the director slows inbound spawn above the cap.
+- Near the player a market is kept at Animated/Full as far as the 60/8 caps allow; beyond the caps it becomes Lite/Statistical flow with an audio bed (Audio module, via events).
 
-- **Aisles** are narrow graph corridors between stall footprints. Vendors occupy pitches; they are obstacles with a **service front** where shoppers may stop.
-- **Avoidance** tightens: smaller radii, more tolerance for brushing, slower desired speeds, less overtaking.
-- **No carriageway overflow** inside a market hall; overflow is back to the adjacent street graph.
-- **Density caps.** If a tile exceeds a comfort density, the director slows inbound spawn and raises aisle costs so paths walk around.
-- **LOD.** Markets near the player should stay at Simulated/Hero enough to read as shoppers-and-vendors, not a particle slurry. Far markets can be Flow with a murmur bed.
+With <= 68 Animated/Full agents anywhere, a market that reads as "full" depends on **placement** of those agents (near the camera, in the aisle) and on cheap Lite/Statistical fill beyond them. That is a design limit of the Architect's budget, not a bug.
 
-Local avoidance algorithm options (implementation later): ORCA/RVO, a grid-based reciprocal field, or the engine's built-in crowd. The requirement is stable motion in tight aisles without explosion or deadlock at stalls.
+## 7. Blocked footways and walking in the road [P]
 
-## 6. Blocked sidewalks and everyday carriageway walking
+When a corridor is blocked or narrower than the agent, the planner switches to the other side via a crossing, or inserts a walk-along segment on the carriageway kerb with higher danger cost and stricter yielding. Blockage data (stalls, parked cars) is not in the contract; the director can write blockage penalties to the `PedNetwork` internally (for example from `props.type = stall`). A runtime blockage interface from World Gen/Traffic is a [Q].
 
-When a footway edge is marked blocked or narrower than the agent's width, the planner may:
+## 8. Local steering
 
-1. Switch to a parallel footway (other side, median) via a crossing, or
-2. Insert a **walk-along-carriageway** segment on the edge lane, hugging the kerb, with higher danger cost and a tighter yield to vehicles.
+- **Lite**: edge-follow with lateral lane offset and a cheap longitudinal separation using a per-edge ordered list. No pairwise search.
+- **Animated/Full**: neighbour avoidance via a uniform spatial hash (cell about 2-3 m) in the library; reciprocal velocity obstacles or a simpler repulsion model. Deterministic iteration order.
+- **Godot navigation** (`NavigationServer`/`NavigationAgent`) is optional for Animated/Full local avoidance in the adapter, decided at S-0 once its cost is measured. ARCHITECTURE §3 lists "Godot navigation (near)"; taken literally this would be engine code in the NPC path, so the library result is authoritative and Godot navigation is a helper [P]. [Q]: who bakes a navmesh and where (World Gen module vs NPC).
 
-This is how a blocked footpath in Motijheel or a Gulistan pitch should look: people in the road, not a queue waiting for a clear sidewalk that will never come.
+Output to the adapter per agent: ENU position, heading, speed, gait tag, grounded Z (from edge polyline interpolation; `IWorldQuery::ground_z` only for Full) [P].
 
-Walk-along is not a crossing. It has its own gap rule (yield more, dart less) and should be visible to Traffic as slow kerb-side occupancy.
+## 9. Degradation
 
-## 7. Locomotion
+No footway data: kerb corridors. No Traffic query: static danger by road class and visually weaker crossings. No clock: neutral day. All logged and counted.
 
-Desired speed comes from role, haste, density, weather, and gait (walk, hurry, shuffle with a load, shelter-run). Facing usually follows velocity; browsing and adda break that.
+## 10. Answered vs open
 
-Avoidance priority is not purely mass: a loaded porter or a vendor pitch outranks a hurried solo walker; a vehicle outranks all pedestrians except where Traffic has agreed to yield (a committed pedestrian stream in a jam). Exact ranks are a shared table with Traffic.
-
-Animation is presentation. The nav layer only outputs: velocity, heading, gait tag, and grounded pose constraints.
-
-## 8. Failure and degradation
-
-If World Gen ships only a walkable mesh and no footway graph, agents can still flood the mesh with higher carriageway cost painted where roads are. Quality will drop (less clean kerb following, worse market aisles). If there is no Traffic API, gap acceptance falls back to a static "danger by road class" cost and crossing becomes visually weaker. Both degradations should log as missing interfaces, not crash.
-
-## 9. Open questions
-
-- Exact schema and units of the sidewalk graph, mesh, and road network (World Gen).
-- Are vendor pitches baked into the graph or dynamic obstacles?
-- Do we get a signed-distance or cost field for standing water in monsoon?
-- Maximum path length and whether long commutes are simulated end-to-end or handed off as "enter stream, exit near destination" (recommended for far agents).
-
+Answered: coordinate frame, tile size, `IWorldQuery` methods and semantics; road-graph contract is **`dow-road-graph/1.1`** [Architect ruling 10]; sidewalk / `poi` registry / optional density grid are requested tile layers, with room in the tile schema [Architect ruling 5].
+Open: official 1.1 field catalog pending the Architect's next architecture commit [Q]; refuge islands and blockage-write API [Q]; navmesh baking owner [Q]; Godot `NavigationServer` versus library-authoritative navigation [Q]; informal-seam data convention once the 1.1 schema is in hand [P].

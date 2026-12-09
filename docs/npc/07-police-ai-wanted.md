@@ -1,111 +1,80 @@
-# Police AI and wanted-level response ladder
+# 07 — Police AI and wanted-level ladder (Godot-aligned)
 
-**Status:** Draft v0.1 — engine-agnostic  
-**Related:** [perception](06-perception-model.md), [behaviour](02-behavioural-system.md), [architecture](01-npc-architecture.md)
+**Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
 
 ## 1. What this is
 
-The police and wanted systems are a **gameplay pressure loop**: they let the city react when the player causes public harm or is caught committing it, and they give the player a way to fail, hide, wait, or surrender. They are not a simulation of any real force, not a tactical shooter about "winning a war with the police," and not a stage for spectacle violence.
+A **gameplay pressure loop**: the city reacts when the player causes public harm, and the player can hide, wait, or submit. Not a simulation of any real force, not a tactical shooter about beating the police. Officers are another role set in `dow_npc_logic` on the same tiers, navigation and perception.
 
-Officers are another behavioural role on the same NPC stack (navigation, perception, LOD, schedules), with different utility, different equipment presentation, and a link to a global **wanted state**.
+## 2. Where it lives
 
-## 2. Depiction principles (non-glorifying)
+**[Architect ruling 7]** Police is an **NPC archetype under `game/modules/npc` for M2**, with its own module only if scope grows. Gameplay owns the world clock (`IWorldClock`, time of day only in M2) and player state (`IPlayerState`), both read-only, with headers defined by the Architect in `libs/dow_core`. Gameplay "must not contain world/AI logic" [A], so wanted/police *AI* stays in `dow_npc_logic`.
 
-These are design constraints, not flavour text.
+Implications [P, consistent with the ruling]:
+- Logic lives in `libs/dow_npc_logic` (a `police` area inside the lib is fine; it is not a separate owned path). Presentation and archetype data live under `game/modules/npc` and `game/assets/characters`.
+- The v1 `/Source/Police/` path does not exist in the Godot layout and will not be created.
+- **M2:** junction-duty / light patrol as a police **archetype** (Animated/Full near the player, Statistical/Lite far away) is in scope under `game/modules/npc`.
+- **The full wanted ladder, backup/roadblock requests, and detention flow remain post-M2** (milestone N6) unless Gameplay/GTA-1 pulls them forward. Nothing in the ruling required the ladder itself in M2.
 
-1. **Gameplay, not endorsement.** The system models heat, search, and detention as rules. It does not present officers as action heroes, or as a faceless target gallery.
-2. **No real unit branding or real tactics manuals.** Do not name or costume after specific real organisations, special units, or notorious methods. A fictional municipal traffic and patrol service is enough. If the project later wants recognisable Dhaka texture (uniform colour, intersection duty), that is an art/design review, not an invitation to copy real operations.
-3. **Detention first.** The default successful outcome for the system is *the player is stopped and detained*, or *the player evades until heat decays*. Lethal force is not a default rung on the ladder and is not a reward state. If a later milestone must handle an armed player, treat it as danger and a hard fail path, not as a power fantasy.
-4. **Civilians are people.** Crowds recede, witness, or freeze. They are not shields, not ammo, and not comic collateral.
-5. **Proportionality and exits.** Response scales with what the player did and how visible it was. There are always exits: break line of sight and wait, leave the district, use a hide/safe location if design adds one, or surrender / submit to detention.
-6. **No corruption comedy in v1.** Informal negotiation is a sensitive real-world topic. It is **not** a default mechanic and must not be a joke. If leadership later asks for it, it needs its own ethical review.
-7. **Traffic duty is the everyday face.** The most common officer in the world is someone directing or standing at a junction, not someone in a chase. Everyday presence should dominate the look of the city; the ladder only tightens when the player causes it.
+## 3. Depiction principles (unchanged from v1, non-glorifying)
 
-## 3. Everyday police presence
+1. **Gameplay, not endorsement.** Heat, search and detention are rules; officers are neither action heroes nor target gallery.
+2. **Real-world branding.** The Owner allows real Dhaka brands and landmarks [A: ADR-009]. That does not change this design's depiction stance. Real force names, specific unit insignia and real tactical manuals are **not** used by default; whether any real uniform/insignia is wanted needs GTA-1/Geo (depiction notes, Geo G8 [A: R10]) and a sensitivity review [Q].
+3. **Detention first.** The default success outcome is the player stopped and detained, or evading until heat decays. No lethal rung and no power fantasy. If weapons enter the game later, an armed escalation is a flagged exception with a sober fail state and leadership sign-off.
+4. **Civilians are people.** They recede, witness or freeze; not shields, not ammo, not comedy.
+5. **Proportionality and exits.** Response scales with what happened and how visible it was. Exits always exist: break line of sight and wait, leave the district, a safe-out if design adds one, or surrender.
+6. **No corruption comedy** in v1. Informal negotiation is a sensitive topic and not a default mechanic.
+7. **Traffic duty is the everyday face.** Junction officers dominate the look; the ladder tightens only because of the player.
 
-Before any wanted heat:
+## 4. Everyday presence [P]
 
-- **Junction duty:** an officer (or a pair) at authored or generated duty POIs, facing traffic, with a short adda-like idle when idle. This is ambient, like tea stalls — it sells the city.
-- **Patrol walkers or slow patrol vehicles:** low density, zone-weighted (more on arterials and civic sites). They notice via the ordinary perception model.
-- **Stations and outposts:** World Gen POIs used as spawn, report, and detention endpoints — not raid dungeons.
+- **Junction duty**: an officer at a duty POI. **[Architect ruling 5]** duty/station kinds belong in the requested `poi` `kind` registry (e.g. `police_duty`, `police_station`); until that layer exists, `props` or `landuse` are stopgaps.
+- **Foot patrol and slow patrol vehicles**: low density, zone-weighted. A patrol car is a **Traffic vehicle** (Traffic spawns and drives it, with occupants as part of the vehicle) [A: only Traffic spawns ambient vehicles; NPC must not drive vehicles].
+- Officers use the same tier caps; a far officer is Statistical/Lite (not a unique person), a near one is Animated/Full, and anyone interacting with the player is Full.
 
-These agents use the same LOD rules. A far junction officer can be L2; a player-facing one should promote.
-
-## 4. Wanted state
-
-A small global (or per-district) state, published to NPC, Traffic, and UI:
+## 5. Wanted state
 
 ```
-WantedState {
-  level            // 0..5, see ladder
-  heat             // continuous, feeds decay and promotion to the next level
-  last_known_pos   // may be stale
-  last_known_time
-  confidence       // from witnesses / officers, not omniscience
-  flags            // vehicle involved, district only, etc.
-}
+WantedState { level 0..5, heat, last_known_pos_enu, last_known_time, confidence, flags }
 ```
+[P] Not an Architect contract. Heat rises from `Dow.Npc.WitnessReport`, officer perception and confirmed gameplay events (for example a vehicle hit reported by Vehicle); it decays when unseen. The player is not auto-identified citywide at level 1.
 
-Heat rises from **witness packets**, **officer perception**, and **direct gameplay events** (a hit confirmed by the simulation, etc.). Heat decays when the player is unseen and time passes; decay is slower at higher rungs and while officers still have a fresh last-known position.
+**Ownership/exposure [P]:** NPC computes it (it needs perception and officer state) and publishes `Dow.Npc.WantedChanged` [Architect ruling 3: `Dow.Npc.<Event>`, NPC publishes, Mission/Audio/Gameplay subscribe]. Gameplay owns UI. **Save:** a `wanted` field inside the NPC save section, or a separate section, via **`IDowSaveParticipant`** [Architect ruling 4; `ISaveParticipant` is wrong]. Post-M2 unless pulled forward.
 
-The player is not auto-identified citywide at level 1. Confidence and last-known age matter. A disguise or vehicle change, if those exist later, should actually help.
+## 6. Response ladder [P]
 
-UI (stars, a meter, a radio sting) is a presentation choice for a gameplay/UI owner. This module publishes the state.
+| Level | Name | City | Officers |
+|---|---|---|---|
+| 0 | Clear | everyday presence | duty/patrol |
+| 1 | Attention | nearby civilians may watch | closest officer approaches to **question or warn**; no citywide call |
+| 2 | Local pursuit | crowd recedes from the chase path | local officers follow and detain; small same-district backup |
+| 3 | Area search | some stands/junctions tighten; density thins on search streets | search last-known, watch exits, soft checkpoints on a few major roads |
+| 4 | Coordinated intercept | wider recede | several units share last-known, improvised road blocks on obvious arterials (aim: stop and detain) |
+| 5 | City pressure | travel is expensive; ordinary life continues elsewhere | persistent search, more blocks; intended exits are hide, wait, safe-out, or surrender |
 
-## 5. Response ladder
+Backup is delayed and imperfect; officers spawn at stations/incoming roads/off-camera tiles, never on top of the camera.
 
-| Level | Name | What the city does | What officers do | Player read |
-|-------|------|--------------------|------------------|-------------|
-| **0** | **Clear** | Everyday presence only | Duty and patrol | No heat |
-| **1** | **Attention** | Nearby civilians may watch | Closest officer(s) look, may approach to **question or warn**; no citywide call | "I am being noticed" |
-| **2** | **Local pursuit** | Immediate crowd recedes from the chase path | Local officers try to **follow and detain**; a small backup request in the same district; last-known is radioed locally | "I should leave this street" |
-| **3** | **Area search** | Some stands and junctions feel tighter; density may thin on the search streets | Search the last-known area, watch exits, **soft checkpoints** on a few major roads (slow, question, not an armoured siege) | "This district is looking for me" |
-| **4** | **Coordinated intercept** | Wider recede; some routes feel unwise | Several units share last-known, attempt to cut off with **road blocks** on obvious arterials, still aiming to stop and detain; Traffic is asked to hold or filter those links | "Leaving will be hard" |
-| **5** | **City pressure** | Travel is expensive; ordinary life still exists a few streets over — do not empty the metropolis | Persistent search, more blocks, station-to-station coordination; **intended exits** are hide and wait, reach a designated safe-out if one exists, or surrender | "I need to disappear or give up," not "I must gun my way out" |
+## 7. Interaction with Traffic (requests, not control) [P, contract-request]
 
-Backup is delayed and imperfect. Officers can lose the player. They should not spawn on top of the camera. They should not be endlessly cloned in front of the player; use stations, incoming roads, and off-camera tiles.
+NPC/Police may **request**; Traffic **executes**, since only Traffic spawns and drives ambient vehicles [A]:
 
-**Armed escalation** is deliberately off this default ladder. If a later design adds it, it should be a flagged exception (player used a weapon, the event was confirmed) with a sober fail state — and it still needs a leadership sign-off.
+| Request (proposed) | Notes |
+|---|---|
+| `Dow.Npc.BackupRequest` (class: patrol, district) | Traffic spawns a patrol vehicle using its own spawn path (`IVehicleFactory`, `class_id`) |
+| `Dow.Npc.RoadblockRequest` (link, tightness: filter/closed) | Traffic applies it to its lane graph; `ITrafficQuery::set_density` is an existing coarse tool |
+| `Dow.Npc.PursuitRequest` / `Cancel` (target `DowId`) | vehicle pursuit logic is Traffic's |
 
-## 6. Officer behaviour
+Foot pursuit is NPC-only and uses the same navigation as civilians with higher haste and more carriageway use.
 
-Officers reuse utility + task graphs with a police activity set:
+## 8. Officer behaviour [P]
 
-- `DirectTraffic`, `Patrol`, `Watch`, `ApproachAndQuestion`, `PursueOnFoot`, `RideAlong` (vehicle driven by Traffic), `SearchArea`, `HoldCheckpoint`, `EscortToDetention`, `StandDown`.
+Activities: `DirectTraffic`, `Patrol`, `Watch`, `ApproachAndQuestion`, `PursueOnFoot`, `SearchArea`, `HoldCheckpoint`, `EscortToDetention`, `StandDown`. Questioning is a short scripted beat at Full tier. Detention transfers to a fail/hold flow owned by Gameplay (booking, release, what is lost) [Q]; there must be a bottom to the ladder. Stand-down peels units off as heat decays.
 
-**Questioning (level 1–2).** A short scripted beat at L0: hail, approach, ask to stop. The player can comply (detention or a warning and decay, depending on heat) or leave (which may raise heat). Do not require a minigame of dialogue in v1 unless a dialogue owner exists; a small prompt is enough.
+## 9. Not designed in v1
 
-**Pursue.** Foot chase uses the same nav as civilians but with higher haste, more carriageway use, and cooperation (one follows, one cuts if a second unit exists). Vehicle pursuit is requested from Traffic (`PursuitRequest`); this module does not simulate cars.
+Player-as-police, special-forces raids, interrogation gameplay, humorous bribery, wanted stars as dominance achievement, snitch caricatures.
 
-**Search.** Officers move between last-known, nearby exits, and checkpoints. They investigate stimuli (a crash, a shout) with ordinary perception.
+## 10. Answered vs open
 
-**Detention.** On contact plus a "player is in a detainable state" (stopped, cornered, complied, or a clearly failed escape), transfer to a **fail/hold flow**: fade or a short scene, release later with heat reset or reduced. The exact flow (booking, hospital if injured, fine) is a gameplay decision still open — but it must exist so the ladder has a bottom.
-
-**Stand down.** When heat decays, units peel off and return to duty. The city should visibly relax.
-
-## 7. Vehicles and road blocks
-
-NPC/Police *request*; Traffic *executes*:
-
-- `BackupVehicleRequest` (class: patrol, not "special forces")
-- `RoadblockRequest` (link id, tightness: slow-and-check vs closed)
-- `PursuitRequest` / `PursuitCancel`
-
-Blocks should look improvised and civic (a car sideways, officers standing), not militarised, at least through level 4.
-
-## 8. What we will not design in v1
-
-- Player-as-police.
-- Special-forces raids, torture, or "interrogation gameplay."
-- Humorous bribery.
-- Collecting wanted stars as an achievement of dominance.
-- Civilian snitches as a cartoon type; witnessing is situational and already specified.
-
-## 9. Open questions
-
-- Exact number of rungs and the UI metaphor (GTA-1 / design).
-- Detention and release: where, how long, what is lost (money, time of day, vehicle).
-- Does the project include weapons at all?
-- Multi-district wanted vs a single city meter.
-- How Traffic wants to implement checkpoints without deadlocking the city's economy of cars.
-
+Answered: police is an NPC archetype under `game/modules/npc` for M2, own module only if scope grows [Architect ruling 7]; `IWorldClock` / `IPlayerState` [ruling 7]; Vehicle/Traffic owns vehicle + driver entity [ruling 8]; event tags `Dow.Npc.<Event>` [ruling 3]; save interface is `IDowSaveParticipant` [ruling 4]; duty/station kinds go in the requested `poi` registry [ruling 5].
+Open: wanted-state save shape (field vs section) [P]; detention/release flow owner [Q]; weapons in scope [Q]; real-uniform depiction [Q]; multi-district vs city-wide meter [Q]; whether Gameplay/GTA-1 wants any of the ladder in M2 (default: no) [Q].

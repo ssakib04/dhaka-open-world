@@ -218,8 +218,14 @@ func _ensure_velocity_reader() -> void:
 
 
 func _velocity_from_node(vehicle: Object) -> Vector3:
-	if vehicle != null and "velocity" in vehicle and vehicle.velocity is Vector3:
+	# Swappable via read_vehicle_velocity. CharacterBody3D exposes velocity.
+	# DowVehicle is a VehicleBody3D and exposes linear_velocity (and state().speed_mps).
+	if vehicle == null:
+		return Vector3.ZERO
+	if "velocity" in vehicle and vehicle.velocity is Vector3:
 		return vehicle.velocity
+	if "linear_velocity" in vehicle and vehicle.linear_velocity is Vector3:
+		return vehicle.linear_velocity
 	return Vector3.ZERO
 
 

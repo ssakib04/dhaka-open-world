@@ -1,102 +1,112 @@
-# Pedestrian–vehicle interaction
+# 05 — Pedestrian-vehicle interaction (Godot-aligned)
 
-**Status:** Draft v0.1 — engine-agnostic  
-**Related:** [navigation](03-pedestrian-navigation.md), [behaviour](02-behavioural-system.md), [dependencies](08-dependencies-interfaces.md)
+**Status:** Draft v0.3 (Architect rulings folded in). Tags: **[A]** Architect docs, **[Architect ruling]**, **[P]** still-unconfirmed proposal, **[Q]** still open.
 
-## 1. Shared space
+## 1. Shared space and ownership
 
-Dhaka mixed traffic is the interaction model: buses, trucks, private cars, CNG autos, cycle rickshaws, motorbikes, carts, and people share the same surface, often at low speed, with a lot of negotiation and a lot of horn. Pedestrians do not only "wait for a walk signal." Vehicles do not only "always have right of way." The two systems have to negotiate every frame in the near field.
+Dhaka mixed traffic is the model: buses, CNGs, cycle rickshaws, bikes, cars and people share low-speed space with a lot of negotiation. Ownership [A]:
 
-NPC owns pedestrian decisions (when to step, when to wait, when to weave, when to recede). Vehicle/Traffic owns vehicle decisions (when to yield, when to creep, when to horn, when to stop). The **shared language** is a small set of fields and events, not each side reading the other's internals.
+- **Traffic** (`libs/dow_traffic_logic`, `game/modules/traffic`) runs lane-graph logic and decides vehicle behaviour; only Traffic spawns ambient vehicles [A: INTEGRATION §4].
+- **Vehicle** (`libs/dow_vehicle_api`) exposes `IVehicle`, `IVehicleFactory`; Traffic drives vehicles only through `set_control` or Kinematic-LOD pose updates [A: §3.3].
+- **NPC** decides pedestrian behaviour, **must not drive vehicles directly**, and enters vehicles only through `IVehicle::request_enter(agent, Seat)` / `exit(agent)` [A: §3.4, ARCH §5].
 
-## 2. Shared language (contract sketch)
+Everything below that needs Traffic to expose more is a `contract-request` [A process: INTEGRATION §1.4], not an assumed API.
 
-Traffic should expose, at least:
+## 2. What the Architect's contracts give NPC today
 
-- Vehicle pose, velocity, bounding volume, vehicle class, and a "creep / stop / rolling" state, for agents in a query radius.
-- Predicted arrival at a point or a short corridor (`TimeToArrival`, or a reserved interval).
-- Horn and brake events.
-- A way to **accept a hail** and to attach a passenger (rickshaw, CNG, bus stop boarding — boarding can be later).
+`ITrafficQuery` (Traffic -> others): `signal_state(node_id, group_id)`, `nearest_lane(pos_enu, mode)`, `lead_vehicle(lane_id, s_m)`, `request_spawn_zone(...)`, `set_density(region, scalar)` [A: §3.3]. `IVehicle::state()` returns `VehicleState {id, pos_enu, yaw_rad, speed_mps, health01, lod}` [A].
 
-NPC should expose, at least:
+Usable for pedestrians today:
+- `signal_state` for signal crossings (whether a pedestrian group exists is not stated [Q]).
+- `nearest_lane(pos, mode)` to find which lane a crossing seam crosses and its direction.
+- `lead_vehicle(lane_id, s_m)` returns the vehicle **ahead** of a position along a lane — not sufficient on its own for a mid-block gap.
+- `set_density(region, scalar)` is an existing way for NPC to ask Traffic to thin traffic in an area (for example a market) [A name, P use].
 
-- Pedestrian occupancy and a **crossing-intent** or **walk-along-intent** corridor (cheap, short-lived).
-- A yield / priority hint (this stream is committed).
-- Hail requests at stands and along edges.
-- Panic or recede pulses that should slow local traffic.
+**[Architect ruling 6]** Add `ITrafficQuery::vehicles_approaching(point, radius, horizon_s)`, returning id, position, velocity and time-to-point. It is **read-only and main-thread**. **Vehicle owns it.** The signature is to be agreed with Vehicle through a `contract-request` (drafted in [contract-requests-DRAFT.md](contract-requests-DRAFT.md), **not filed**). This role **accepts that signature** as written and will not invent a parallel query.
 
-Both sides agree a **priority / class table**: a creeping rickshaw and a pedestrian stream can interleave; a moving bus is deferred to unless it is already stopped; a committed pack in a jam can flow between crawling vehicles.
+Proposed C++ shape, matching the ruling (for the Vehicle-owned header; not defined here as ours):
 
-## 3. Behaviours
+```cpp
+// Owned by Vehicle / ITrafficQuery. Read-only, call from the main thread.
+struct ApproachingVehicle {
+  DowId id;
+  Vec3d position;       // ENU metres
+  Vec3d velocity;       // m/s, ENU
+  float time_to_point_s;
+};
+// vehicles_approaching(point, radius, horizon_s) -> sequence of ApproachingVehicle
+// (container / out-buffer shape is Vehicle's to set; NPC will consume a small fixed-capacity list).
+```
 
-### 3.1 Yielding
+## 3. Gap acceptance
 
-Yielding is inconsistent on purpose, but not random noise.
+Gap math uses `vehicles_approaching` once Vehicle lands it. Fallback until then [P]: no gap math; crossing at annotated seams uses a static danger-by-road-class/speed cost and a seeded wait; Animated pedestrians still look correct at low traffic density but vehicles will not be "read". Logged and counted.
 
-- At a marked crossing or when traffic is already stopped, pedestrians step with confidence and vehicles are asked to hold.
-- At mid-block, pedestrians usually wait for a gap unless haste is high or traffic is crawling.
-- Vehicles may **creep** into a crowd rather than treat it as a solid wall; pedestrians then **part and re-form**. This is a joint tune with Traffic. It must not look like people being mown or like cars ghosting through bodies.
-- Role and haste change patience. A late commuter steps earlier; an adda-goer does not.
+Gap rule (data, per archetype) [P]: `accept if time_to_point_s > gap_threshold_s * haste * group_modifier / weather_caution`. Packs follow the leader. A committed crossing publishes a short-lived claim (see below).
 
-### 3.2 Weaving
+## 4. Pedestrian intent to Traffic [P, contract-request]
 
-When traffic is slow or jammed, agents may path *through* gaps between vehicles (the `Weave-through` crossing style). Rules:
+The contract has no way for pedestrians to tell Traffic they are in the road. Proposed events on the bus (tag style `Dow.<Module>.<Event>` [A]):
 
-- Only if vehicle speed is below a threshold.
-- Body must fit the gap with a margin.
-- Motion is sideways-forward, no sliding through chassis.
-- If the gap closes, stop or back out; do not clip.
-- Hero/Simulated only; Proxies wait or cross at a seam.
+| Tag (proposed) | Payload | Purpose |
+|---|---|---|
+| `Dow.Npc.CrossingClaimed` | edge or lane id, s range, expiry, count | Traffic slows/yields for a committed stream |
+| `Dow.Npc.WalkAlongKerb` | edge id, side, expiry | kerb-side occupancy when footway is blocked |
+| `Dow.Npc.CrowdPulse` | pos, radius, strength, kind (recede/panic) | local traffic should slow |
 
-### 3.3 Horn as a social signal
+Traffic subscribes and uses it however its lane model allows. NPC publishes only from Animated/Full agents and from Statistical flows at crossings (as aggregate counts) to keep cost low.
 
-A horn is a **perception event**, not just a vehicle VFX. Nearby agents:
+## 5. Yielding and weaving [P]
 
-- Glance (`Watch`) if the horn is close and they are in or near the lane.
-- Hurry or sidestep if the horn is directed at their crossing.
-- Ignore far or habitual honking (urban masking — see perception). Constant horn spam must not produce a wave of startle animations.
+- Formal crossing with stopped traffic: step with confidence; Traffic asked to hold via `signal_state` or the claim event.
+- Mid-block: wait for a gap unless haste is high or traffic crawls.
+- **Weave-through** only for Animated/Full, only when vehicle speed is below a creep threshold (shared table needed), body clearance margin required, no sliding through chassis, retreat if the gap closes.
+- Vehicles may creep into a crowd; pedestrians part and re-form. This is tuned jointly with Traffic; no ghosting through Statistical/Lite (they are promoted before contact, see 04 §4).
 
-### 3.4 Near-misses and hits
+## 6. Horn, near-miss and strikes [P]
 
-- **Near-miss:** legal and useful. Trigger a short startle or shout at L0/L1, a memory of caution, maybe a small wanted or attention hook if the instigator is the player and witnesses exist.
-- **Player (or AI) hit:** a serious event. The struck agent (if L0/L1, or promoted on impact) plays a hit/fall, nearby people recede or gather, and a witness packet may go to the wanted system. This is consequence, not comedy. Tuning should make careless driving costly in gameplay pressure, not a toy.
-- Ghosting through L3 crowds is forbidden; wake a solid ring first.
+- **Horn** is a perception stimulus, not just VFX. Proposed tag `Dow.Vehicle.Horn` (Traffic/Vehicle publishes) with habituation and urban masking on the NPC side (see 06).
+- `Dow.Vehicle.Crash` is an example tag in the Architect's docs [A: §3.6] and is consumed as a stimulus. Hit/near-miss events from a vehicle striking an NPC are not defined [Q]; physical impulse ownership (vehicle body vs NPC body) is [Q] for Vehicle/Traffic.
+- Consequence tuning: careless driving is costly (witness reports feed wanted pressure, see 07). No comedy.
 
-### 3.5 Walk-along the kerb
+## 7. Rickshaws, boarding, and the driver-behaviour interface
 
-People walking in the edge of a live lane (blocked sidewalk) should be visible to vehicle AI as slow kerb-side occupancy so Traffic can pull around them. Pedestrians should hug the kerb and face traffic when possible.
+**[Architect ruling 8]** Vehicle and Traffic owns the vehicle and its **driver entity**. NPC supplies the human behaviour layer through a **driver-behaviour interface**. This covers rickshaw pullers. NPC still does not call `set_control` or vehicle physics [A].
 
-## 4. Rickshaws and other service vehicles
+**[Architect ruling 2]** `Seat` is defined by the Architect in `libs/dow_core` as `Driver`, `FrontPassenger`, `Rear[n]`. Do not redefine it. A puller binds with `Seat::Driver`. Boarding uses `IVehicle::request_enter(agent, Seat)` / `exit(agent)` [A].
 
-Rickshaw pullers are people *and* vehicles. Proposal, repeated for the Traffic team:
+The interface itself is still **[P]** (ownership is ruled; the C++ surface is not). Sketch for agreement with Vehicle/Traffic, to live in a reviewed public header (NPC or a thin shared header the Architect points at — not a second `Seat`):
 
-| Concern | Owner |
-|---------|--------|
-| Stand occupancy, hunt/idle/tea utility, accepting work, player talk, off-seat body | NPC |
-| Chassis motion in mixed traffic, collision, passenger attach, fare path | Vehicle/Traffic |
-| Hail from a pedestrian or the player | NPC emits `HailRequest`; Traffic assigns or rejects a vehicle; NPC puts the passenger into an `InVehicle` state and culls or attaches the body |
+```cpp
+namespace dow {
+enum class DriverBehaviourKind : uint16_t {
+  WaitAtStand, HuntFare, Rest, Tea, InService, Flee, Interact
+};
+struct DriverBehaviourState {
+  DriverBehaviourKind kind;
+  Vec3d target_enu;
+  float urgency01;
+};
+class IDriverBehaviour {                 // [P]
+public:
+  virtual ~IDriverBehaviour() = default;
+  virtual DowId agent_id() const = 0;
+  virtual void bind_vehicle(DowId vehicle, Seat seat) = 0;  // Seat from dow_core
+  virtual void unbind_vehicle() = 0;
+  virtual DriverBehaviourState state() const = 0;
+};
+} // namespace dow
+```
 
-CNG and bus boarding can reuse the same hail/board contract later. Until the contract exists, pedestrians only *wait at stands* so the street still reads correctly.
+Traffic still moves the chassis and the driver entity. NPC updates `IDriverBehaviour` (idle at a `rickshaw_stand`, tea, rest, flee, interact). Hail demand remains `Dow.Npc.HailRequest` [P]; assignment remains Traffic's [P].
 
-## 5. Player vehicle
+The Architect's M2 has one drivable vehicle type plus >= 30 simulated vehicles [A: ARCH §6]. Boarding by ambient NPCs is still proposed as **post-M2**; M2 pedestrians wait at stands, and a bound puller can idle/tea/rest.
 
-The player's vehicle is a high-importance traffic object:
+## 8. Player vehicle [P]
 
-- Aggressive speed toward a crowd should part L0/L1 early (recede), not at the bumper.
-- Repeated near-misses or hits feed perception and the wanted ladder (witnesses, not a magic "you drove badly" flag alone).
-- Horn from the player works like any horn, with a slightly higher attention weight.
+Aggressive approach toward a crowd should part Animated/Full early. Repeated hits/near-misses become witness packets, not a bare "bad driving" flag. Player state is read from `IPlayerState` [Architect ruling 7].
 
-## 6. Tuning principles
+## 9. Answered vs open
 
-- Prefer **negotiation at low speed** over either side always winning.
-- Avoid both extremes: pedestrians as bowling pins, and pedestrians as immovable walls.
-- Dhaka flavour is in gap tightness, pack crossings, kerb walking, and horn literacy — not in cruelty or slapstick.
-- All numeric thresholds (gap seconds, creep speed, horn ignore radius) are data.
-
-## 7. Open questions
-
-- Traffic team's actual query API and update rate.
-- Whether vehicles will read a pedestrian occupancy grid, or only individual nearby agents.
-- Bus and CNG boarding in v1 or later.
-- Physics ownership on a pedestrian strike (NPC body vs vehicle impulse).
-
+Answered: who spawns/drives; how NPCs enter vehicles; `Seat` in `dow_core` [Architect ruling 2]; `vehicles_approaching` signature, ownership, thread rule [ruling 6]; driver-entity vs behaviour-layer split [ruling 8]; `IPlayerState` [ruling 7].
+Open: horn/brake and strike-event tags and impulse ownership [Q]; CrossingClaimed / WalkAlongKerb / CrowdPulse still [P] until the event `contract-request` is accepted; creep threshold and priority table [P]; pedestrian signal groups [Q]; `IDriverBehaviour` C++ surface [P]; hail/assignment [P].

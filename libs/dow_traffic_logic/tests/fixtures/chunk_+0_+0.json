@@ -1,0 +1,83 @@
+{
+  "schema": "dow-road-graph/1.1",
+  "schema_version": "1.1",
+  "chunk": {
+    "id": "+0_+0",
+    "ix": 0,
+    "iy": 0,
+    "size_m": 256.0,
+    "halo_m": 48.0
+  },
+  "edges": [
+    {
+      "id": 25588500791296,
+      "from": 4206195377,
+      "to": 386786303,
+      "one_way": false,
+      "class": "local",
+      "centerline": [[-204.5, 49.24, 11.03], [-155.71, 60.66, 11.31]],
+      "widthL": 2.8,
+      "widthR": 2.8,
+      "widthL_src": "class_default",
+      "widthR_src": "class_default",
+      "width_override": null,
+      "is_alley": false,
+      "clearance_m": 15.0,
+      "clearance_src": "osm_maxheight",
+      "clearance_review": true
+    },
+    {
+      "id": 25588500791304,
+      "from": 264887534,
+      "to": 386742031,
+      "one_way": false,
+      "class": "local",
+      "centerline": [[25.47, 101.34, 12.89], [102.55, 119.09, 12.2]],
+      "widthL": 2.8,
+      "widthR": 2.8,
+      "widthL_src": "class_default",
+      "widthR_src": "class_default"
+    }
+  ],
+  "nodes": [
+    {
+      "id": 264887534,
+      "x": 25.47,
+      "y": 101.34,
+      "z": 12.89,
+      "kind": "junction",
+      "control": "uncontrolled",
+      "control_src": "default"
+    }
+  ],
+  "pois": [
+    {
+      "type": "bus_stop",
+      "name": "Mirpur Original 10",
+      "edge": 563133802348554,
+      "s_m": 55.75,
+      "side": "left"
+    },
+    {
+      "type": "signal",
+      "edge": 25588500791296,
+      "s_m": 18.52,
+      "side": "left",
+      "fixture_note": "s_m is the reported distance of manned node 5777604796 to a roundabout entry, not a point surveyed on edge 25588500791296"
+    }
+  ],
+  "restrictions": [
+    {
+      "osm_relation_id": 999000001,
+      "type": "restriction",
+      "restriction": "no_left_turn",
+      "from_way": 24402813,
+      "to_way": 650557033,
+      "via_node": 6102658630,
+      "from_edge": null,
+      "to_edge": null,
+      "resolved": false,
+      "conflicts_with_oneway": true
+    }
+  ]
+}
